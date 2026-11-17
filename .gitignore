@@ -31,8 +31,12 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 
-# OS / IDE / Scratch / Local Agent Skills
+# OS / IDE / Scratch / Local Agent Skills & Index
 .DS_Store
 *.log
 /scratch/
 .agents/
+.codegraph/
+.codex/
+.impeccable/
+skills-lock.json
