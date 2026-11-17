@@ -978,6 +978,587 @@
         }
       }
     },
+    "/api/v1/nhan-khau": {
+      "get": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Tra cứu nhân khẩu toàn chung cư (UC05, UC07)",
+        "description": "Tìm kiếm nhân khẩu theo họ tên, 4 số cuối CCCD, mã hộ hoặc mã căn hộ.",
+        "operationId": "list_residents_api_v1_nhan_khau_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "ho_khau_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ho Khau Id"
+            }
+          },
+          {
+            "name": "trang_thai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trang Thai"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NhanKhauListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Thêm nhân khẩu vào hộ khẩu (UC05)",
+        "description": "Thêm nhân khẩu mới, mã hóa AES-256-GCM + HMAC-SHA256 CCCD và ghi nhật ký.",
+        "operationId": "create_resident_api_v1_nhan_khau_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNhanKhauRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NhanKhauSummaryDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nhan-khau/import/template": {
+      "get": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Tải file Excel mẫu chuẩn hóa Data Migration (UC20)",
+        "description": "Xuất bộ 3 tệp Excel mẫu chuẩn (residence, vehicle, opening_debt) có sẵn DataValidation.",
+        "operationId": "download_migration_template_api_v1_nhan_khau_import_template_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "residence",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nhan-khau/import": {
+      "post": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Import danh sách căn hộ, hộ khẩu, nhân khẩu từ Excel (UC05, UC20)",
+        "description": "Đọc tệp Excel .xlsx, kiểm tra hợp lệ từng dòng (dry_run=true) hoặc ghi giao dịch vào DB.",
+        "operationId": "import_residents_excel_api_v1_nhan_khau_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Dry Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_residents_excel_api_v1_nhan_khau_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResidentsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nhan-khau/{nhan_khau_id}": {
+      "patch": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Cập nhật nhân khẩu hoặc chuyển trạng thái rời đi/qua đời (UC05, BR05)",
+        "description": "Cập nhật nhân khẩu hoặc chuyển trạng thái DA_CHUYEN_DI / DA_MAT (không xóa vật lý).",
+        "operationId": "update_resident_api_v1_nhan_khau__nhan_khau_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nhan_khau_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nhan Khau Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNhanKhauRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Resident Api V1 Nhan Khau  Nhan Khau Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tam-tru-vang": {
+      "get": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Danh sách tạm trú / tạm vắng (UC06)",
+        "description": "Liệt kê và lọc hồ sơ tạm trú (gồm khách thuê) và tạm vắng, hỗ trợ lọc sắp hết hạn.",
+        "operationId": "list_temp_residence_api_v1_tam_tru_vang_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "loai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Loai"
+            }
+          },
+          {
+            "name": "trang_thai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trang Thai"
+            }
+          },
+          {
+            "name": "expiring_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 90,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expiring Days"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TamTruTamVangListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Đăng ký tạm trú hoặc tạm vắng (UC06)",
+        "description": "Tạo hồ sơ tạm trú/tạm vắng; hỗ trợ gắn NHAN_KHAU TAM_TRU cho người thuê dài hạn.",
+        "operationId": "create_temp_residence_api_v1_tam_tru_vang_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTamTruTamVangRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TamTruTamVangDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tam-tru-vang/{record_id}": {
+      "patch": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Gia hạn hoặc kết thúc tạm trú / tạm vắng (UC06)",
+        "description": "Gia hạn đến ngày mới hoặc chuyển trạng thái HET_HAN / DA_HUY (tự khôi phục TAM_VANG).",
+        "operationId": "update_temp_residence_api_v1_tam_tru_vang__record_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Record Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTamTruTamVangRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Temp Residence Api V1 Tam Tru Vang  Record Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/thong-ke/dan-cu": {
+      "get": {
+        "tags": [
+          "Căn hộ & Hộ khẩu"
+        ],
+        "summary": "Thống kê dân cư theo trạng thái, giới tính và độ tuổi (UC15)",
+        "description": "Tổng hợp thống kê dân cư đang cư trú phục vụ Tổ trưởng và báo cáo BQT.",
+        "operationId": "get_resident_demographics_api_v1_thong_ke_dan_cu_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResidentDemographicsDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -1097,6 +1678,20 @@
           "page_size"
         ],
         "title": "AuditLogListResponse"
+      },
+      "Body_import_residents_excel_api_v1_nhan_khau_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_residents_excel_api_v1_nhan_khau_import_post"
       },
       "CanHoDTO": {
         "properties": {
@@ -1312,6 +1907,184 @@
           "chu_ho"
         ],
         "title": "CreateHoKhauRequest"
+      },
+      "CreateNhanKhauRequest": {
+        "properties": {
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ho_ten": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Ho Ten"
+          },
+          "ngay_sinh": {
+            "type": "string",
+            "format": "date",
+            "title": "Ngay Sinh"
+          },
+          "gioi_tinh": {
+            "type": "string",
+            "title": "Gioi Tinh"
+          },
+          "so_cccd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Cccd"
+          },
+          "quan_he_chu_ho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quan He Chu Ho",
+            "default": "Thành viên"
+          },
+          "email_lien_he": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Lien He"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai",
+            "default": "THUONG_TRU"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ho_khau_id",
+          "ho_ten",
+          "ngay_sinh",
+          "gioi_tinh"
+        ],
+        "title": "CreateNhanKhauRequest"
+      },
+      "CreateTamTruTamVangRequest": {
+        "properties": {
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "can_ho_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Ho Id"
+          },
+          "nhan_khau_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nhan Khau Id"
+          },
+          "ho_ten_khach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ho Ten Khach"
+          },
+          "so_cccd_khach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Cccd Khach"
+          },
+          "tu_ngay": {
+            "type": "string",
+            "format": "date",
+            "title": "Tu Ngay"
+          },
+          "den_ngay": {
+            "type": "string",
+            "format": "date",
+            "title": "Den Ngay"
+          },
+          "ly_do": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ly Do"
+          },
+          "create_nhan_khau": {
+            "type": "boolean",
+            "title": "Create Nhan Khau",
+            "default": false
+          },
+          "ngay_sinh_khach": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ngay Sinh Khach"
+          },
+          "gioi_tinh_khach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gioi Tinh Khach"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loai",
+          "tu_ngay",
+          "den_ngay"
+        ],
+        "title": "CreateTamTruTamVangRequest"
       },
       "CreateUserRequest": {
         "properties": {
@@ -1541,6 +2314,80 @@
         ],
         "title": "HoKhauSummaryDTO"
       },
+      "ImportResidentsResponse": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "committed": {
+            "type": "boolean",
+            "title": "Committed"
+          },
+          "total_rows": {
+            "type": "integer",
+            "title": "Total Rows"
+          },
+          "valid_rows": {
+            "type": "integer",
+            "title": "Valid Rows"
+          },
+          "created_apartments": {
+            "type": "integer",
+            "title": "Created Apartments"
+          },
+          "created_households": {
+            "type": "integer",
+            "title": "Created Households"
+          },
+          "created_residents": {
+            "type": "integer",
+            "title": "Created Residents"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowErrorDTO"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run",
+          "committed",
+          "total_rows",
+          "valid_rows",
+          "created_apartments",
+          "created_households",
+          "created_residents",
+          "errors"
+        ],
+        "title": "ImportResidentsResponse"
+      },
+      "ImportRowErrorDTO": {
+        "properties": {
+          "row_number": {
+            "type": "integer",
+            "title": "Row Number"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_number",
+          "field",
+          "message"
+        ],
+        "title": "ImportRowErrorDTO"
+      },
       "LichSuHoKhauDTO": {
         "properties": {
           "id": {
@@ -1609,6 +2456,37 @@
           "user"
         ],
         "title": "LoginResponse"
+      },
+      "NhanKhauListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NhanKhauSummaryDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "NhanKhauListResponse"
       },
       "NhanKhauMemberDTO": {
         "properties": {
@@ -1680,6 +2558,163 @@
         ],
         "title": "NhanKhauMemberDTO"
       },
+      "NhanKhauSummaryDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "ho_ten": {
+            "type": "string",
+            "title": "Ho Ten"
+          },
+          "ngay_sinh": {
+            "type": "string",
+            "format": "date",
+            "title": "Ngay Sinh"
+          },
+          "gioi_tinh": {
+            "type": "string",
+            "title": "Gioi Tinh"
+          },
+          "so_cccd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Cccd"
+          },
+          "quan_he_chu_ho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quan He Chu Ho"
+          },
+          "email_lien_he": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Lien He"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          },
+          "is_chu_ho": {
+            "type": "boolean",
+            "title": "Is Chu Ho"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "ho_ten",
+          "ngay_sinh",
+          "gioi_tinh",
+          "so_cccd",
+          "quan_he_chu_ho",
+          "email_lien_he",
+          "trang_thai",
+          "is_chu_ho"
+        ],
+        "title": "NhanKhauSummaryDTO"
+      },
+      "ResidentDemographicsDTO": {
+        "properties": {
+          "active_total": {
+            "type": "integer",
+            "title": "Active Total"
+          },
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Status"
+          },
+          "by_gender": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Gender"
+          },
+          "by_age_group": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Age Group"
+          },
+          "total_apartments": {
+            "type": "integer",
+            "title": "Total Apartments"
+          },
+          "occupied_apartments": {
+            "type": "integer",
+            "title": "Occupied Apartments"
+          },
+          "active_households": {
+            "type": "integer",
+            "title": "Active Households"
+          },
+          "active_temp_residence": {
+            "type": "integer",
+            "title": "Active Temp Residence"
+          },
+          "active_temp_absence": {
+            "type": "integer",
+            "title": "Active Temp Absence"
+          },
+          "expiring_soon_temp": {
+            "type": "integer",
+            "title": "Expiring Soon Temp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active_total",
+          "by_status",
+          "by_gender",
+          "by_age_group",
+          "total_apartments",
+          "occupied_apartments",
+          "active_households",
+          "active_temp_residence",
+          "active_temp_absence",
+          "expiring_soon_temp"
+        ],
+        "title": "ResidentDemographicsDTO"
+      },
       "SplitHoKhauRequest": {
         "properties": {
           "target_can_ho_id": {
@@ -1712,6 +2747,123 @@
         ],
         "title": "SplitHoKhauRequest"
       },
+      "TamTruTamVangDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nhan_khau_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nhan Khau Id"
+          },
+          "can_ho_id": {
+            "type": "integer",
+            "title": "Can Ho Id"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "ho_ten_khach": {
+            "type": "string",
+            "title": "Ho Ten Khach"
+          },
+          "so_cccd_khach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Cccd Khach"
+          },
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "tu_ngay": {
+            "type": "string",
+            "format": "date",
+            "title": "Tu Ngay"
+          },
+          "den_ngay": {
+            "type": "string",
+            "format": "date",
+            "title": "Den Ngay"
+          },
+          "ly_do": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ly Do"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nhan_khau_id",
+          "can_ho_id",
+          "ma_can_ho",
+          "ho_ten_khach",
+          "so_cccd_khach",
+          "loai",
+          "tu_ngay",
+          "den_ngay",
+          "ly_do",
+          "trang_thai"
+        ],
+        "title": "TamTruTamVangDTO"
+      },
+      "TamTruTamVangListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TamTruTamVangDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "TamTruTamVangListResponse"
+      },
       "UpdateHoKhauRequest": {
         "properties": {
           "ghi_chu": {
@@ -1728,6 +2880,148 @@
         },
         "type": "object",
         "title": "UpdateHoKhauRequest"
+      },
+      "UpdateNhanKhauRequest": {
+        "properties": {
+          "ho_ten": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ho Ten"
+          },
+          "ngay_sinh": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ngay Sinh"
+          },
+          "gioi_tinh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gioi Tinh"
+          },
+          "so_cccd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Cccd"
+          },
+          "update_cccd": {
+            "type": "boolean",
+            "title": "Update Cccd",
+            "default": false
+          },
+          "quan_he_chu_ho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quan He Chu Ho"
+          },
+          "email_lien_he": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Lien He"
+          },
+          "trang_thai": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trang Thai"
+          },
+          "ly_do": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ly Do"
+          }
+        },
+        "type": "object",
+        "title": "UpdateNhanKhauRequest"
+      },
+      "UpdateTamTruTamVangRequest": {
+        "properties": {
+          "den_ngay": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Den Ngay"
+          },
+          "ly_do": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ly Do"
+          },
+          "trang_thai": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trang Thai"
+          }
+        },
+        "type": "object",
+        "title": "UpdateTamTruTamVangRequest"
       },
       "UpdateUserRequest": {
         "properties": {

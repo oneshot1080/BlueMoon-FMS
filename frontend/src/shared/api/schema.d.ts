@@ -288,6 +288,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nhan-khau": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tra cứu nhân khẩu toàn chung cư (UC05, UC07)
+         * @description Tìm kiếm nhân khẩu theo họ tên, 4 số cuối CCCD, mã hộ hoặc mã căn hộ.
+         */
+        get: operations["list_residents_api_v1_nhan_khau_get"];
+        put?: never;
+        /**
+         * Thêm nhân khẩu vào hộ khẩu (UC05)
+         * @description Thêm nhân khẩu mới, mã hóa AES-256-GCM + HMAC-SHA256 CCCD và ghi nhật ký.
+         */
+        post: operations["create_resident_api_v1_nhan_khau_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nhan-khau/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tải file Excel mẫu chuẩn hóa Data Migration (UC20)
+         * @description Xuất bộ 3 tệp Excel mẫu chuẩn (residence, vehicle, opening_debt) có sẵn DataValidation.
+         */
+        get: operations["download_migration_template_api_v1_nhan_khau_import_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nhan-khau/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import danh sách căn hộ, hộ khẩu, nhân khẩu từ Excel (UC05, UC20)
+         * @description Đọc tệp Excel .xlsx, kiểm tra hợp lệ từng dòng (dry_run=true) hoặc ghi giao dịch vào DB.
+         */
+        post: operations["import_residents_excel_api_v1_nhan_khau_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nhan-khau/{nhan_khau_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cập nhật nhân khẩu hoặc chuyển trạng thái rời đi/qua đời (UC05, BR05)
+         * @description Cập nhật nhân khẩu hoặc chuyển trạng thái DA_CHUYEN_DI / DA_MAT (không xóa vật lý).
+         */
+        patch: operations["update_resident_api_v1_nhan_khau__nhan_khau_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/tam-tru-vang": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách tạm trú / tạm vắng (UC06)
+         * @description Liệt kê và lọc hồ sơ tạm trú (gồm khách thuê) và tạm vắng, hỗ trợ lọc sắp hết hạn.
+         */
+        get: operations["list_temp_residence_api_v1_tam_tru_vang_get"];
+        put?: never;
+        /**
+         * Đăng ký tạm trú hoặc tạm vắng (UC06)
+         * @description Tạo hồ sơ tạm trú/tạm vắng; hỗ trợ gắn NHAN_KHAU TAM_TRU cho người thuê dài hạn.
+         */
+        post: operations["create_temp_residence_api_v1_tam_tru_vang_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tam-tru-vang/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Gia hạn hoặc kết thúc tạm trú / tạm vắng (UC06)
+         * @description Gia hạn đến ngày mới hoặc chuyển trạng thái HET_HAN / DA_HUY (tự khôi phục TAM_VANG).
+         */
+        patch: operations["update_temp_residence_api_v1_tam_tru_vang__record_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/thong-ke/dan-cu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thống kê dân cư theo trạng thái, giới tính và độ tuổi (UC15)
+         * @description Tổng hợp thống kê dân cư đang cư trú phục vụ Tổ trưởng và báo cáo BQT.
+         */
+        get: operations["get_resident_demographics_api_v1_thong_ke_dan_cu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -347,6 +495,11 @@ export interface components {
             page: number;
             /** Page Size */
             page_size: number;
+        };
+        /** Body_import_residents_excel_api_v1_nhan_khau_import_post */
+        Body_import_residents_excel_api_v1_nhan_khau_import_post: {
+            /** File */
+            file: string;
         };
         /** CanHoDTO */
         CanHoDTO: {
@@ -421,6 +574,68 @@ export interface components {
             /** Ghi Chu */
             ghi_chu?: string | null;
             chu_ho: components["schemas"]["ChuHoCreateInput"];
+        };
+        /** CreateNhanKhauRequest */
+        CreateNhanKhauRequest: {
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ho Ten */
+            ho_ten: string;
+            /**
+             * Ngay Sinh
+             * Format: date
+             */
+            ngay_sinh: string;
+            /** Gioi Tinh */
+            gioi_tinh: string;
+            /** So Cccd */
+            so_cccd?: string | null;
+            /**
+             * Quan He Chu Ho
+             * @default Thành viên
+             */
+            quan_he_chu_ho: string | null;
+            /** Email Lien He */
+            email_lien_he?: string | null;
+            /**
+             * Trang Thai
+             * @default THUONG_TRU
+             */
+            trang_thai: string;
+        };
+        /** CreateTamTruTamVangRequest */
+        CreateTamTruTamVangRequest: {
+            /** Loai */
+            loai: string;
+            /** Can Ho Id */
+            can_ho_id?: number | null;
+            /** Nhan Khau Id */
+            nhan_khau_id?: number | null;
+            /** Ho Ten Khach */
+            ho_ten_khach?: string | null;
+            /** So Cccd Khach */
+            so_cccd_khach?: string | null;
+            /**
+             * Tu Ngay
+             * Format: date
+             */
+            tu_ngay: string;
+            /**
+             * Den Ngay
+             * Format: date
+             */
+            den_ngay: string;
+            /** Ly Do */
+            ly_do?: string | null;
+            /**
+             * Create Nhan Khau
+             * @default false
+             */
+            create_nhan_khau: boolean;
+            /** Ngay Sinh Khach */
+            ngay_sinh_khach?: string | null;
+            /** Gioi Tinh Khach */
+            gioi_tinh_khach?: string | null;
         };
         /** CreateUserRequest */
         CreateUserRequest: {
@@ -498,6 +713,34 @@ export interface components {
             /** Ghi Chu */
             ghi_chu: string | null;
         };
+        /** ImportResidentsResponse */
+        ImportResidentsResponse: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Committed */
+            committed: boolean;
+            /** Total Rows */
+            total_rows: number;
+            /** Valid Rows */
+            valid_rows: number;
+            /** Created Apartments */
+            created_apartments: number;
+            /** Created Households */
+            created_households: number;
+            /** Created Residents */
+            created_residents: number;
+            /** Errors */
+            errors: components["schemas"]["ImportRowErrorDTO"][];
+        };
+        /** ImportRowErrorDTO */
+        ImportRowErrorDTO: {
+            /** Row Number */
+            row_number: number;
+            /** Field */
+            field: string;
+            /** Message */
+            message: string;
+        };
         /** LichSuHoKhauDTO */
         LichSuHoKhauDTO: {
             /** Id */
@@ -530,6 +773,17 @@ export interface components {
             token_type: string;
             user: components["schemas"]["UserSummaryDTO"];
         };
+        /** NhanKhauListResponse */
+        NhanKhauListResponse: {
+            /** Items */
+            items: components["schemas"]["NhanKhauSummaryDTO"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** NhanKhauMemberDTO */
         NhanKhauMemberDTO: {
             /** Id */
@@ -552,6 +806,65 @@ export interface components {
             /** Trang Thai */
             trang_thai: string;
         };
+        /** NhanKhauSummaryDTO */
+        NhanKhauSummaryDTO: {
+            /** Id */
+            id: number;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Ho Ten */
+            ho_ten: string;
+            /**
+             * Ngay Sinh
+             * Format: date
+             */
+            ngay_sinh: string;
+            /** Gioi Tinh */
+            gioi_tinh: string;
+            /** So Cccd */
+            so_cccd: string | null;
+            /** Quan He Chu Ho */
+            quan_he_chu_ho: string | null;
+            /** Email Lien He */
+            email_lien_he: string | null;
+            /** Trang Thai */
+            trang_thai: string;
+            /** Is Chu Ho */
+            is_chu_ho: boolean;
+        };
+        /** ResidentDemographicsDTO */
+        ResidentDemographicsDTO: {
+            /** Active Total */
+            active_total: number;
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            /** By Gender */
+            by_gender: {
+                [key: string]: number;
+            };
+            /** By Age Group */
+            by_age_group: {
+                [key: string]: number;
+            };
+            /** Total Apartments */
+            total_apartments: number;
+            /** Occupied Apartments */
+            occupied_apartments: number;
+            /** Active Households */
+            active_households: number;
+            /** Active Temp Residence */
+            active_temp_residence: number;
+            /** Active Temp Absence */
+            active_temp_absence: number;
+            /** Expiring Soon Temp */
+            expiring_soon_temp: number;
+        };
         /** SplitHoKhauRequest */
         SplitHoKhauRequest: {
             /** Target Can Ho Id */
@@ -566,10 +879,85 @@ export interface components {
              */
             ngay_lap: string;
         };
+        /** TamTruTamVangDTO */
+        TamTruTamVangDTO: {
+            /** Id */
+            id: number;
+            /** Nhan Khau Id */
+            nhan_khau_id: number | null;
+            /** Can Ho Id */
+            can_ho_id: number;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Ho Ten Khach */
+            ho_ten_khach: string;
+            /** So Cccd Khach */
+            so_cccd_khach: string | null;
+            /** Loai */
+            loai: string;
+            /**
+             * Tu Ngay
+             * Format: date
+             */
+            tu_ngay: string;
+            /**
+             * Den Ngay
+             * Format: date
+             */
+            den_ngay: string;
+            /** Ly Do */
+            ly_do: string | null;
+            /** Trang Thai */
+            trang_thai: string;
+        };
+        /** TamTruTamVangListResponse */
+        TamTruTamVangListResponse: {
+            /** Items */
+            items: components["schemas"]["TamTruTamVangDTO"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** UpdateHoKhauRequest */
         UpdateHoKhauRequest: {
             /** Ghi Chu */
             ghi_chu?: string | null;
+        };
+        /** UpdateNhanKhauRequest */
+        UpdateNhanKhauRequest: {
+            /** Ho Ten */
+            ho_ten?: string | null;
+            /** Ngay Sinh */
+            ngay_sinh?: string | null;
+            /** Gioi Tinh */
+            gioi_tinh?: string | null;
+            /** So Cccd */
+            so_cccd?: string | null;
+            /**
+             * Update Cccd
+             * @default false
+             */
+            update_cccd: boolean;
+            /** Quan He Chu Ho */
+            quan_he_chu_ho?: string | null;
+            /** Email Lien He */
+            email_lien_he?: string | null;
+            /** Trang Thai */
+            trang_thai?: string | null;
+            /** Ly Do */
+            ly_do?: string | null;
+        };
+        /** UpdateTamTruTamVangRequest */
+        UpdateTamTruTamVangRequest: {
+            /** Den Ngay */
+            den_ngay?: string | null;
+            /** Ly Do */
+            ly_do?: string | null;
+            /** Trang Thai */
+            trang_thai?: string | null;
         };
         /** UpdateUserRequest */
         UpdateUserRequest: {
@@ -1202,6 +1590,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_residents_api_v1_nhan_khau_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                ho_khau_id?: number | null;
+                trang_thai?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NhanKhauListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_resident_api_v1_nhan_khau_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNhanKhauRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NhanKhauSummaryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_migration_template_api_v1_nhan_khau_import_template_get: {
+        parameters: {
+            query?: {
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_residents_excel_api_v1_nhan_khau_import_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_residents_excel_api_v1_nhan_khau_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResidentsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_resident_api_v1_nhan_khau__nhan_khau_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nhan_khau_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNhanKhauRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_temp_residence_api_v1_tam_tru_vang_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                loai?: string | null;
+                trang_thai?: string | null;
+                expiring_days?: number | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TamTruTamVangListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_temp_residence_api_v1_tam_tru_vang_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTamTruTamVangRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TamTruTamVangDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_temp_residence_api_v1_tam_tru_vang__record_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTamTruTamVangRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_resident_demographics_api_v1_thong_ke_dan_cu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResidentDemographicsDTO"];
                 };
             };
         };
