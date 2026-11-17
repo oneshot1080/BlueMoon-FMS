@@ -1,6 +1,6 @@
-import { Spin } from "antd";
+import { Button, Result, Spin } from "antd";
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 
 import { AuthProvider, useAuth } from "./app/authContext";
 import { AdminPage } from "./features/admin/AdminPage";
@@ -26,6 +26,42 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function RequireRole({ roles, children }: { roles: string[]; children: ReactNode }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  if (!user || !roles.includes(user.vai_tro)) {
+    return (
+      <Result
+        status="403"
+        title="Không có quyền truy cập"
+        subTitle="Tài khoản hiện tại không được phân quyền truy cập trang này."
+        extra={
+          <Button type="primary" onClick={() => navigate("/")}>
+            Về trang Tổng quan
+          </Button>
+        }
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
+function NotFoundView() {
+  const navigate = useNavigate();
+  return (
+    <Result
+      status="404"
+      title="Không tìm thấy trang"
+      subTitle="Đường dẫn bạn truy cập không tồn tại trong hệ thống."
+      extra={
+        <Button type="primary" onClick={() => navigate("/")}>
+          Về trang Tổng quan
+        </Button>
+      }
+    />
+  );
+}
+
 export function App() {
   return (
     <AuthProvider>
@@ -39,10 +75,39 @@ export function App() {
                 <AppLayout>
                   <Routes>
                     <Route path="/" element={<DashboardPage />} />
-                    <Route path="/ho-khau" element={<HouseholdsPage />} />
-                    <Route path="/tam-tru-vang" element={<TempResidencePage />} />
-                    <Route path="/thu-phi" element={<BillingPage />} />
-                    <Route path="/quan-tri" element={<AdminPage />} />
+                    <Route
+                      path="/ho-khau"
+                      element={
+                        <RequireRole roles={["TO_TRUONG", "KE_TOAN"]}>
+                          <HouseholdsPage />
+                        </RequireRole>
+                      }
+                    />
+                    <Route
+                      path="/tam-tru-vang"
+                      element={
+                        <RequireRole roles={["TO_TRUONG"]}>
+                          <TempResidencePage />
+                        </RequireRole>
+                      }
+                    />
+                    <Route
+                      path="/thu-phi"
+                      element={
+                        <RequireRole roles={["KE_TOAN"]}>
+                          <BillingPage />
+                        </RequireRole>
+                      }
+                    />
+                    <Route
+                      path="/quan-tri"
+                      element={
+                        <RequireRole roles={["ADMIN"]}>
+                          <AdminPage />
+                        </RequireRole>
+                      }
+                    />
+                    <Route path="*" element={<NotFoundView />} />
                   </Routes>
                 </AppLayout>
               </RequireAuth>

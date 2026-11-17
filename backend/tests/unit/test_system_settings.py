@@ -57,6 +57,19 @@ def test_system_settings_crud_and_validation() -> None:
             update_system_settings(s, cfg=cfg, updates={"smtp_port": "not-a-number"})
         with pytest.raises(ValidationError):
             update_system_settings(s, cfg=cfg, updates={"include_template_samples": "maybe"})
+        with pytest.raises(ValidationError):
+            update_system_settings(s, cfg=cfg, updates={"grafana_url": "javascript:alert(1)"})
+        with pytest.raises(ValidationError):
+            update_system_settings(s, cfg=cfg, updates={"grafana_url": "//evil.example/grafana"})
+        with pytest.raises(ValidationError):
+            update_system_settings(s, cfg=cfg, updates={"smtp_from_email": "bad\r\nBcc: x@y.com"})
+
+        valid_urls = update_system_settings(
+            s,
+            cfg=cfg,
+            updates={"grafana_url": "https://monitor.bluemoon.local/grafana/"},
+        )
+        assert valid_urls["grafana_url"] == "https://monitor.bluemoon.local/grafana/"
 
 
 def test_initial_admin_password_resolution_requires_secret_in_prod() -> None:

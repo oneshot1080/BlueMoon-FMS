@@ -104,6 +104,7 @@ export function AdminPage() {
       setUserModalOpen(false);
       userForm.resetFields();
       void qc.invalidateQueries({ queryKey: ["admin-users"] });
+      void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
     onError: (e) => message.error(getErrMsg(e, "Không thể tạo tài khoản.")),
   });
@@ -114,6 +115,7 @@ export function AdminPage() {
     onSuccess: () => {
       message.success("Đã cập nhật tài khoản.");
       void qc.invalidateQueries({ queryKey: ["admin-users"] });
+      void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
     onError: (e) => message.error(getErrMsg(e, "Không thể cập nhật tài khoản.")),
   });
@@ -125,6 +127,7 @@ export function AdminPage() {
       setPolicyModalOpen(false);
       policyForm.resetFields();
       void qc.invalidateQueries({ queryKey: ["admin-policies"] });
+      void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
     onError: (e) => message.error(getErrMsg(e, "Không thể thêm quy tắc phân quyền.")),
   });
@@ -135,6 +138,7 @@ export function AdminPage() {
     onSuccess: () => {
       message.success("Đã xóa quy tắc phân quyền.");
       void qc.invalidateQueries({ queryKey: ["admin-policies"] });
+      void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
     onError: (e) => message.error(getErrMsg(e, "Không thể xóa quy tắc phân quyền.")),
   });
@@ -155,12 +159,18 @@ export function AdminPage() {
       message.success("Đã lưu cấu hình hệ thống.");
       void qc.invalidateQueries({ queryKey: ["admin-settings"] });
       void qc.invalidateQueries({ queryKey: ["system-config"] });
+      void qc.invalidateQueries({ queryKey: ["admin-audit"] });
     },
     onError: (e) => message.error(getErrMsg(e, "Không thể lưu cấu hình hệ thống.")),
   });
 
-  const grafanaHref =
+  const rawGrafanaUrl =
     settingsQuery.data?.find((item) => item.key === "grafana_url")?.value ?? "/grafana/";
+  const grafanaHref =
+    (rawGrafanaUrl.startsWith("/") && !rawGrafanaUrl.startsWith("//")) ||
+    /^https?:\/\//i.test(rawGrafanaUrl)
+      ? rawGrafanaUrl
+      : "/grafana/";
 
   return (
     <div>

@@ -1,7 +1,7 @@
 import uuid
 
 from argon2 import PasswordHasher
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config.settings import Settings
@@ -11,15 +11,19 @@ from app.shared.adapters.persistence.system_settings import seed_default_system_
 from app.shared.adapters.secrets.docker_secret import DockerSecretProvider
 
 DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
-    # ADMIN
-    ("ADMIN", "/api/v1/admin/*", "GET"),
-    ("ADMIN", "/api/v1/admin/*", "POST"),
-    ("ADMIN", "/api/v1/admin/*", "PATCH"),
-    ("ADMIN", "/api/v1/admin/*", "DELETE"),
+    # ADMIN (explicit endpoint routes — least privilege)
+    ("ADMIN", "/api/v1/admin/users", "GET"),
+    ("ADMIN", "/api/v1/admin/users", "POST"),
+    ("ADMIN", "/api/v1/admin/users/*", "PATCH"),
+    ("ADMIN", "/api/v1/admin/casbin-policies", "GET"),
+    ("ADMIN", "/api/v1/admin/casbin-policies", "POST"),
+    ("ADMIN", "/api/v1/admin/casbin-policies", "DELETE"),
+    ("ADMIN", "/api/v1/admin/settings", "GET"),
+    ("ADMIN", "/api/v1/admin/settings", "PATCH"),
+    ("ADMIN", "/api/v1/admin/audit-logs", "GET"),
     # TO_TRUONG
     ("TO_TRUONG", "/api/v1/can-ho", "GET"),
     ("TO_TRUONG", "/api/v1/can-ho", "POST"),
-    ("TO_TRUONG", "/api/v1/can-ho/*", "GET"),
     ("TO_TRUONG", "/api/v1/ho-khau", "GET"),
     ("TO_TRUONG", "/api/v1/ho-khau", "POST"),
     ("TO_TRUONG", "/api/v1/ho-khau/*", "GET"),
@@ -53,7 +57,7 @@ DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
     ("KE_TOAN", "/api/v1/chi-so/*", "POST"),
     ("KE_TOAN", "/api/v1/phuong-tien", "GET"),
     ("KE_TOAN", "/api/v1/phuong-tien", "POST"),
-    ("KE_TOAN", "/api/v1/phuong-tien/*", "POST"),
+    ("KE_TOAN", "/api/v1/phuong-tien/import", "POST"),
     ("KE_TOAN", "/api/v1/phuong-tien/*", "PATCH"),
     ("KE_TOAN", "/api/v1/cong-no/*", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu", "GET"),
@@ -64,6 +68,15 @@ DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
     ("KE_TOAN", "/api/v1/bao-cao/thu-phi.xlsx", "GET"),
     ("KE_TOAN", "/api/v1/bao-cao/thu-phi.pdf", "GET"),
 ]
+
+DEPRECATED_CASBIN_POLICIES: tuple[tuple[str, str, str], ...] = (
+    ("ADMIN", "/api/v1/admin/*", "GET"),
+    ("ADMIN", "/api/v1/admin/*", "POST"),
+    ("ADMIN", "/api/v1/admin/*", "PATCH"),
+    ("ADMIN", "/api/v1/admin/*", "DELETE"),
+    ("TO_TRUONG", "/api/v1/can-ho/*", "GET"),
+    ("KE_TOAN", "/api/v1/phuong-tien/*", "POST"),
+)
 
 
 def _resolve_initial_admin_password(
@@ -106,6 +119,16 @@ def seed_session(
         session.add(admin)
         session.flush()
         session.add(CasbinRuleORM(ptype="g", v0=str(admin.id), v1="ADMIN"))
+
+    for sub, obj, act in DEPRECATED_CASBIN_POLICIES:
+        session.execute(
+            delete(CasbinRuleORM).where(
+                CasbinRuleORM.ptype == "p",
+                CasbinRuleORM.v0 == sub,
+                CasbinRuleORM.v1 == obj,
+                CasbinRuleORM.v2 == act,
+            )
+        )
 
     existing_p = {
         (r.v0, r.v1, r.v2)

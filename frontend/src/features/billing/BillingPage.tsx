@@ -978,6 +978,7 @@ export function BillingPage() {
           <Form.Item label="Chọn khoản thu áp dụng" name="khoan_thu_ids" rules={[{ required: true }]}>
             <Select
               mode="multiple"
+              optionFilterProp="label"
               options={(feesQuery.data ?? [])
                 .filter((f) => f.is_active)
                 .map((f) => ({

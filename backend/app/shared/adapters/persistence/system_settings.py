@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
 from sqlalchemy import DateTime, String, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -109,11 +110,26 @@ def _validate_setting_value(key: str, raw_value: str) -> str:
     clean = raw_value.strip()
     if not clean:
         raise ValidationError(f"Giá trị cấu hình '{key}' không được để trống.")
+    if any(ch in clean for ch in ("\r", "\n", "\x00")):
+        raise ValidationError(f"Giá trị cấu hình '{key}' chứa ký tự điều khiển không hợp lệ.")
     if len(clean) > 500:
         raise ValidationError(f"Giá trị cấu hình '{key}' tối đa 500 ký tự.")
     if key in {"smtp_port", "smtp_daily_quota"}:
         if not clean.isdigit() or int(clean) <= 0:
             raise ValidationError(f"Cấu hình '{key}' phải là số nguyên dương.")
+    if key == "smtp_from_email":
+        if "@" not in clean or " " in clean or "." not in clean.split("@", 1)[1]:
+            raise ValidationError("Địa chỉ email người gửi không hợp lệ.")
+    if key == "grafana_url":
+        if clean.startswith("/"):
+            if clean.startswith("//"):
+                raise ValidationError("Đường dẫn giám sát nội bộ không được bắt đầu bằng '//'.")
+        else:
+            parsed = urlparse(clean)
+            if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+                raise ValidationError(
+                    "Đường dẫn giám sát chỉ chấp nhận path nội bộ (/...) hoặc URL http(s)://."
+                )
     if key == "include_template_samples":
         lowered = clean.lower()
         if lowered not in {"true", "false"}:
