@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from io import BytesIO
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from app.shared.domain.exceptions import ValidationError
+from app.shared.domain.upload_guard import open_safe_excel_sheet
 
 VALID_VEHICLE_TYPES = frozenset({"XE_MAY", "O_TO", "XE_DIEN"})
 VALID_METER_SERVICES = frozenset({"DIEN", "NUOC", "INTERNET"})
@@ -50,23 +50,6 @@ class ParsedOpeningDebtRow:
     dien_giai: str | None
 
 
-def _open_sheet(file_bytes: bytes, required_headers: list[str]):  # type: ignore[no-untyped-def]
-    try:
-        wb = load_workbook(filename=BytesIO(file_bytes), data_only=True)
-    except Exception as exc:
-        raise ValidationError(f"Không thể đọc tệp Excel (.xlsx): {exc}") from exc
-    ws = wb["Du_lieu"] if "Du_lieu" in wb.sheetnames else wb.active
-    if ws is None:
-        raise ValidationError("Tệp Excel không có sheet dữ liệu hợp lệ.")
-    headers = [
-        str(c or "").strip() for c in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
-    ]
-    missing = [h for h in required_headers if h not in headers]
-    if missing:
-        raise ValidationError(f"Thiếu cột bắt buộc trong Excel: {', '.join(missing)}.")
-    return ws, {h: headers.index(h) for h in required_headers}
-
-
 def _parse_date(raw: object, field: str) -> date:
     if isinstance(raw, datetime):
         return raw.date()
@@ -85,14 +68,14 @@ def parse_vehicles_excel(
     file_bytes: bytes,
 ) -> tuple[list[ParsedVehicleRow], list[BillingImportError]]:
     """Parse and validate UC11/UC20 vehicle Excel sheet."""
-    ws, idx = _open_sheet(file_bytes, ["ma_can_ho", "loai_xe", "bien_so", "ngay_bat_dau"])
+    _headers, idx, raw_rows = open_safe_excel_sheet(
+        file_bytes, ["ma_can_ho", "loai_xe", "bien_so", "ngay_bat_dau"]
+    )
     rows: list[ParsedVehicleRow] = []
     errors: list[BillingImportError] = []
     seen_plates: dict[str, int] = {}
 
-    for row_num, vals in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if not vals or all(v is None or str(v).strip() == "" for v in vals):
-            continue
+    for row_num, vals in raw_rows:
         err = False
         apt = str(vals[idx["ma_can_ho"]] or "").strip().upper()
         loai = str(vals[idx["loai_xe"]] or "").strip().upper()
@@ -133,18 +116,13 @@ def parse_meter_readings_excel(
 ) -> tuple[list[ParsedMeterRow], list[BillingImportError]]:
     """Parse and validate UC12 utility meter Excel sheet (DIEN, NUOC, INTERNET)."""
     req = ["ma_can_ho", "ky_thang", "loai_dich_vu", "chi_so_cu", "chi_so_moi"]
-    ws, idx = _open_sheet(file_bytes, req)
-    all_headers = [
-        str(c or "").strip() for c in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
-    ]
+    all_headers, idx, raw_rows = open_safe_excel_sheet(file_bytes, req)
     note_idx = all_headers.index("ghi_chu_goi") if "ghi_chu_goi" in all_headers else None
 
     rows: list[ParsedMeterRow] = []
     errors: list[BillingImportError] = []
 
-    for row_num, vals in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if not vals or all(v is None or str(v).strip() == "" for v in vals):
-            continue
+    for row_num, vals in raw_rows:
         err = False
         apt = str(vals[idx["ma_can_ho"]] or "").strip().upper()
         ky = str(vals[idx["ky_thang"]] or "").strip()
@@ -191,17 +169,12 @@ def parse_opening_debt_excel(
 ) -> tuple[list[ParsedOpeningDebtRow], list[BillingImportError]]:
     """Parse and validate UC20 opening debt migration Excel sheet."""
     req = ["ma_can_ho", "ma_ho_khau", "so_tien_ton_no_vnd", "ngay_chot_so"]
-    ws, idx = _open_sheet(file_bytes, req)
-    all_headers = [
-        str(c or "").strip() for c in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
-    ]
+    all_headers, idx, raw_rows = open_safe_excel_sheet(file_bytes, req)
     note_idx = all_headers.index("dien_giai") if "dien_giai" in all_headers else None
 
     rows: list[ParsedOpeningDebtRow] = []
     errors: list[BillingImportError] = []
-    for row_num, vals in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if not vals or all(v is None or str(v).strip() == "" for v in vals):
-            continue
+    for row_num, vals in raw_rows:
         err = False
         apt = str(vals[idx["ma_can_ho"]] or "").strip().upper()
         hk = str(vals[idx["ma_ho_khau"]] or "").strip().upper()

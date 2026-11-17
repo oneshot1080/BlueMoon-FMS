@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
@@ -13,6 +13,7 @@ from app.modules.residence.domain.rules import (
     validate_cccd_format,
 )
 from app.shared.domain.exceptions import ValidationError
+from app.shared.domain.upload_guard import open_safe_excel_sheet
 
 RESIDENCE_IMPORT_HEADERS = [
     "ma_can_ho",
@@ -107,31 +108,12 @@ def parse_residence_excel(
     file_bytes: bytes,
 ) -> tuple[list[ParsedResidenceRow], list[ImportRowError]]:
     """Parse and validate UC05/UC20 Căn hộ – Hộ khẩu – Nhân khẩu Excel sheet."""
-    try:
-        wb = load_workbook(filename=BytesIO(file_bytes), data_only=True)
-    except Exception as exc:
-        raise ValidationError(f"Không thể đọc tệp Excel (.xlsx): {exc}") from exc
-
-    ws = wb["Du_lieu"] if "Du_lieu" in wb.sheetnames else wb.active
-    if ws is None:
-        raise ValidationError("Tệp Excel không có sheet dữ liệu hợp lệ.")
-
-    header_cells = [
-        str(c or "").strip() for c in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
-    ]
-    missing_cols = [h for h in RESIDENCE_IMPORT_HEADERS if h not in header_cells]
-    if missing_cols:
-        raise ValidationError(f"Thiếu cột bắt buộc trong Excel: {', '.join(missing_cols)}.")
-
-    col_idx = {name: header_cells.index(name) for name in RESIDENCE_IMPORT_HEADERS}
+    _headers, col_idx, raw_rows = open_safe_excel_sheet(file_bytes, RESIDENCE_IMPORT_HEADERS)
     parsed: list[ParsedResidenceRow] = []
     errors: list[ImportRowError] = []
     seen_cccd_rows: dict[str, int] = {}
 
-    for row_num, values in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if not values or all(v is None or str(v).strip() == "" for v in values):
-            continue
-
+    for row_num, values in raw_rows:
         def cell(col: str, row_vals: tuple[object, ...] = values) -> object:
             idx = col_idx[col]
             return row_vals[idx] if idx < len(row_vals) else None

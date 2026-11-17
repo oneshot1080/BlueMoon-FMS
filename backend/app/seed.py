@@ -101,13 +101,16 @@ def seed_session(
     *,
     cfg: Settings | None = None,
     initial_admin_password: str | None = None,
+    secrets: DockerSecretProvider | None = None,
 ) -> None:
     resolved_cfg = cfg or Settings()
     ph = PasswordHasher()
     admin_email = resolved_cfg.initial_admin_email.strip().lower()
     admin = session.scalar(select(TaiKhoanORM).where(TaiKhoanORM.email == admin_email))
     if admin is None:
-        raw_password = initial_admin_password or _resolve_initial_admin_password(resolved_cfg)
+        raw_password = initial_admin_password or _resolve_initial_admin_password(
+            resolved_cfg, secrets
+        )
         admin = TaiKhoanORM(
             id=uuid.uuid4(),
             email=admin_email,
@@ -146,10 +149,9 @@ def run_seed() -> None:
     settings = Settings()
     secrets = DockerSecretProvider(settings.secrets_dir)
     db_url = settings.build_database_url(secrets.get_secret("db_password"))
-    init_pw = _resolve_initial_admin_password(settings, secrets)
     session_factory = create_db_session_factory(db_url)
     with session_factory() as session:
-        seed_session(session, cfg=settings, initial_admin_password=init_pw)
+        seed_session(session, cfg=settings, secrets=secrets)
 
 
 if __name__ == "__main__":

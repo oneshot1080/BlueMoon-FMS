@@ -3,8 +3,10 @@ import time
 import uuid
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from sqlalchemy.exc import DataError
 
 from app.config.settings import Settings
 from app.modules.audit.adapters.inbound.router import router as audit_router
@@ -68,6 +70,24 @@ async def observability_middleware(request: Request, call_next):
 @app.exception_handler(DomainException)
 async def domain_exception_handler(_: Request, exc: DomainException) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    if _is_prod:
+        return JSONResponse(status_code=422, content={"detail": "Dữ liệu đầu vào không hợp lệ."})
+    sanitized = [{"loc": err.get("loc"), "msg": err.get("msg")} for err in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": sanitized})
+
+
+@app.exception_handler(DataError)
+@app.exception_handler(OverflowError)
+async def overflow_data_exception_handler(_: Request, exc: Exception) -> JSONResponse:
+    logger.warning("Database data/integer range error: %s", type(exc).__name__)
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Giá trị tham số vượt quá giới hạn cho phép."},
+    )
 
 
 app.include_router(identity_router)
