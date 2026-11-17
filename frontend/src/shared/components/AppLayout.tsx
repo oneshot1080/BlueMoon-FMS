@@ -87,9 +87,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             alignItems: "center",
           }}
         >
-          <Typography.Title level={5} style={{ margin: 0 }}>
+          <Typography.Text strong style={{ fontSize: 16, color: "#0f172a" }}>
             Quản lý Thu phí &amp; Dân cư Chung cư BlueMoon
-          </Typography.Title>
+          </Typography.Text>
           <Space>
             {user && (
               <>

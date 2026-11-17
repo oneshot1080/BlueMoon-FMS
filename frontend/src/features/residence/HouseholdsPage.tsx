@@ -212,7 +212,7 @@ export function HouseholdsPage() {
   return (
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
+        <Typography.Title level={1} className="bm-page-title" style={{ margin: 0 }}>
           Danh sách Hộ khẩu &amp; Căn hộ (SC03 – SC04)
         </Typography.Title>
         {isToTruong && (

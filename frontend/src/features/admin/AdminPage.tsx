@@ -113,7 +113,7 @@ export function AdminPage() {
   return (
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
+        <Typography.Title level={1} className="bm-page-title" style={{ margin: 0 }}>
           Quản trị Hệ thống, PyCasbin &amp; Audit Log (SC12)
         </Typography.Title>
         <Button icon={<LineChartOutlined />} href="/grafana/" target="_blank">

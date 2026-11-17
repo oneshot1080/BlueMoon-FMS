@@ -1,0 +1,89 @@
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif;
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.bm-page-title {
+  margin: 0 0 12px;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #0f172a;
+  text-wrap: balance;
+}
+
+/* Ensure WCAG AA (>= 4.5:1) contrast on status tags and placeholders */
+body .ant-tag.ant-tag-green {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+body .ant-tag.ant-tag-blue {
+  color: #1e40af;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+body .ant-tag.ant-tag-orange {
+  color: #9a3412;
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+body .ant-tag.ant-tag-purple {
+  color: #6b21a8;
+  background: #faf5ff;
+  border-color: #e9d5ff;
+}
+
+body .ant-tag.ant-tag-red {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+body .ant-input::placeholder,
+input::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+/* Flat KPI summary strip inside DashboardPage Content (no boxed card inside card) */
+.bm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.bm-kpi-item {
+  padding: 20px 24px 20px 0;
+}
+
+.bm-kpi-item + .bm-kpi-item {
+  padding-left: 24px;
+  border-left: 1px solid #e2e8f0;
+}
+
+@media (max-width: 960px) {
+  .bm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bm-kpi-item + .bm-kpi-item {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .bm-kpi-item:nth-child(even) {
+    padding-left: 24px;
+    border-left: 1px solid #e2e8f0;
+  }
+
+  .bm-kpi-item:nth-child(n + 3) {
+    border-top: 1px solid #e2e8f0;
+  }
+}
