@@ -81,8 +81,9 @@ def _build_use_cases(request: Request) -> IdentityUseCases:
     )
 
 
-@router.post("/auth/jwt/login", response_model=LoginResponse)
+@router.post("/auth/jwt/login", response_model=LoginResponse, summary="Đăng nhập hệ thống (UC01)")
 def login(payload: LoginRequest, request: Request) -> LoginResponse:
+    """Xác thực email/mật khẩu (Argon2), tạo phiên PHIEN_DANG_NHAP và cấp JWT."""
     uc = _build_use_cases(request)
     token, user = uc.login(
         email=payload.email, password=payload.password, client_ip=get_client_ip(request)
@@ -99,21 +100,31 @@ def login(payload: LoginRequest, request: Request) -> LoginResponse:
     )
 
 
-@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/auth/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Đăng xuất & thu hồi phiên (UC02)",
+)
 def logout(
     request: Request,
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> None:
+    """Thu hồi tức thì phiên hiện tại trong bảng PHIEN_DANG_NHAP."""
     uc = _build_use_cases(request)
     uc.logout(user_id=current_user.id, jti=current_user.jti, client_ip=get_client_ip(request))
 
 
-@router.post("/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/auth/change-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Đổi mật khẩu (UC02)",
+)
 def change_password(
     payload: ChangePasswordRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> None:
+    """Đổi mật khẩu đạt chuẩn độ mạnh và thu hồi toàn bộ phiên đang mở."""
     uc = _build_use_cases(request)
     uc.change_password(
         user_id=current_user.id,
@@ -123,8 +134,9 @@ def change_password(
     )
 
 
-@router.get("/auth/me", response_model=UserSummaryDTO)
+@router.get("/auth/me", response_model=UserSummaryDTO, summary="Lấy thông tin tài khoản hiện tại")
 def get_me(current_user: AuthenticatedUser = Depends(get_current_user)) -> UserSummaryDTO:
+    """Trả về thông tin và vai trò của người dùng đang đăng nhập."""
     return UserSummaryDTO(
         id=current_user.id,
         email=current_user.email,
@@ -134,11 +146,16 @@ def get_me(current_user: AuthenticatedUser = Depends(get_current_user)) -> UserS
     )
 
 
-@router.get("/admin/users", response_model=list[UserSummaryDTO])
+@router.get(
+    "/admin/users",
+    response_model=list[UserSummaryDTO],
+    summary="Danh sách tài khoản (UC03)",
+)
 def list_users(
     request: Request,
     _: AuthenticatedUser = Depends(require_permission),
 ) -> list[UserSummaryDTO]:
+    """Liệt kê toàn bộ tài khoản cán bộ nội bộ. Chỉ dành cho ADMIN."""
     uc = _build_use_cases(request)
     return [
         UserSummaryDTO(
@@ -148,12 +165,18 @@ def list_users(
     ]
 
 
-@router.post("/admin/users", response_model=UserSummaryDTO, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/admin/users",
+    response_model=UserSummaryDTO,
+    status_code=status.HTTP_201_CREATED,
+    summary="Tạo tài khoản cán bộ mới (UC03)",
+)
 def create_user(
     payload: CreateUserRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> UserSummaryDTO:
+    """Tạo tài khoản mới và gán vai trò tương ứng vào bảng CASBIN_RULE."""
     uc = _build_use_cases(request)
     u = uc.create_user(
         actor_id=current_user.id,
@@ -168,13 +191,18 @@ def create_user(
     )
 
 
-@router.patch("/admin/users/{user_id}", response_model=UserSummaryDTO)
+@router.patch(
+    "/admin/users/{user_id}",
+    response_model=UserSummaryDTO,
+    summary="Cập nhật / khóa / đổi vai trò tài khoản (UC03)",
+)
 def update_user(
     user_id: uuid.UUID,
     payload: UpdateUserRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> UserSummaryDTO:
+    """Cập nhật thông tin, mở khóa/khóa tài khoản hoặc đồng bộ vai trò PyCasbin."""
     uc = _build_use_cases(request)
     u = uc.update_user(
         actor_id=current_user.id,
@@ -189,21 +217,31 @@ def update_user(
     )
 
 
-@router.get("/admin/casbin-policies", response_model=list[CasbinPolicyDTO])
+@router.get(
+    "/admin/casbin-policies",
+    response_model=list[CasbinPolicyDTO],
+    summary="Danh sách chính sách PyCasbin (UC03)",
+)
 def list_casbin_policies(
     request: Request,
     _: AuthenticatedUser = Depends(require_permission),
 ) -> list[CasbinPolicyDTO]:
+    """Liệt kê toàn bộ rule phân quyền RBAC đang lưu trong CASBIN_RULE."""
     uc = _build_use_cases(request)
     return [CasbinPolicyDTO(sub=s, obj=o, act=a) for s, o, a in uc.list_policies()]
 
 
-@router.post("/admin/casbin-policies", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/admin/casbin-policies",
+    status_code=status.HTTP_201_CREATED,
+    summary="Thêm rule chính sách PyCasbin (UC03)",
+)
 def add_casbin_policy(
     payload: CasbinPolicyDTO,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> dict[str, bool]:
+    """Thêm rule (vai trò, đường dẫn API, phương thức) vào bảng CASBIN_RULE."""
     uc = _build_use_cases(request)
     added = uc.add_policy(
         actor_id=current_user.id,
@@ -215,12 +253,13 @@ def add_casbin_policy(
     return {"added": added}
 
 
-@router.delete("/admin/casbin-policies")
+@router.delete("/admin/casbin-policies", summary="Xóa rule chính sách PyCasbin (UC03)")
 def delete_casbin_policy(
     payload: CasbinPolicyDTO,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> dict[str, bool]:
+    """Gỡ bỏ rule phân quyền khỏi bảng CASBIN_RULE và ghi nhật ký kiểm toán."""
     uc = _build_use_cases(request)
     removed = uc.remove_policy(
         actor_id=current_user.id,

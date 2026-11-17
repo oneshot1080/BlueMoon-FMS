@@ -28,7 +28,11 @@ class AuditLogListResponse(BaseModel):
     page_size: int
 
 
-@router.get("/audit-logs", response_model=AuditLogListResponse)
+@router.get(
+    "/audit-logs",
+    response_model=AuditLogListResponse,
+    summary="Tra cứu nhật ký truy cập hệ thống (UC18)",
+)
 def list_audit_logs(
     hanh_dong: str | None = Query(default=None),
     doi_tuong: str | None = Query(default=None),
@@ -37,6 +41,7 @@ def list_audit_logs(
     _: object = Depends(require_permission),
     uow: SQLAlchemyUnitOfWork = Depends(get_uow),
 ) -> AuditLogListResponse:
+    """Tra cứu phân trang nhật ký kiểm toán NHAT_KY_TRUY_CAP (đã che PII). Chỉ dành cho ADMIN."""
     with uow:
         assert uow.session is not None
         rows, total = query_audit_logs(

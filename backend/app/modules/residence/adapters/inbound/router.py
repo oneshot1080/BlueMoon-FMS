@@ -130,13 +130,14 @@ def _build_use_cases(request: Request) -> ResidenceUseCases:
     )
 
 
-@router.get("/can-ho", response_model=list[CanHoDTO])
+@router.get("/can-ho", response_model=list[CanHoDTO], summary="Danh sách căn hộ")
 def list_apartments(
     request: Request,
     trang_thai: str | None = Query(default=None),
     q: str | None = Query(default=None),
     _: AuthenticatedUser = Depends(require_permission),
 ) -> list[CanHoDTO]:
+    """Lấy danh sách căn hộ, hỗ trợ lọc theo trạng thái DANG_O/TRONG và mã căn hộ."""
     uc = _build_use_cases(request)
     return [
         CanHoDTO(
@@ -150,12 +151,18 @@ def list_apartments(
     ]
 
 
-@router.post("/can-ho", response_model=CanHoDTO, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/can-ho",
+    response_model=CanHoDTO,
+    status_code=status.HTTP_201_CREATED,
+    summary="Thêm căn hộ mới",
+)
 def create_apartment(
     payload: CreateCanHoRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> CanHoDTO:
+    """Tạo căn hộ mới ở trạng thái TRONG. Chỉ dành cho TO_TRUONG."""
     uc = _build_use_cases(request)
     a = uc.create_apartment(
         actor_id=current_user.id,
@@ -173,7 +180,7 @@ def create_apartment(
     )
 
 
-@router.get("/ho-khau", response_model=HoKhauListResponse)
+@router.get("/ho-khau", response_model=HoKhauListResponse, summary="Tra cứu hộ khẩu (UC04)")
 def list_households(
     request: Request,
     q: str | None = Query(default=None),
@@ -182,6 +189,7 @@ def list_households(
     page_size: int = Query(default=20, ge=1, le=100),
     _: AuthenticatedUser = Depends(require_permission),
 ) -> HoKhauListResponse:
+    """Tìm kiếm phân trang hộ khẩu theo số căn hộ, mã hộ khẩu hoặc tên chủ hộ."""
     uc = _build_use_cases(request)
     rows, total = uc.list_households(q=q, trang_thai=trang_thai, page=page, page_size=page_size)
     return HoKhauListResponse(
@@ -206,12 +214,18 @@ def list_households(
     )
 
 
-@router.post("/ho-khau", response_model=HoKhauSummaryDTO, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/ho-khau",
+    response_model=HoKhauSummaryDTO,
+    status_code=status.HTTP_201_CREATED,
+    summary="Lập hộ khẩu mới kèm chủ hộ (UC04)",
+)
 def create_household(
     payload: CreateHoKhauRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> HoKhauSummaryDTO:
+    """Tạo hộ khẩu mới (mã HK-<ma_can_ho>) và chủ hộ đầu tiên trong 1 ACID transaction."""
     uc = _build_use_cases(request)
     hk, apt, chu_ho = uc.create_household(
         actor_id=current_user.id,
@@ -239,12 +253,17 @@ def create_household(
     )
 
 
-@router.get("/ho-khau/{ho_khau_id}", response_model=HoKhauDetailDTO)
+@router.get(
+    "/ho-khau/{ho_khau_id}",
+    response_model=HoKhauDetailDTO,
+    summary="Xem chi tiết hộ khẩu & lịch sử biến động (UC04)",
+)
 def get_household_detail(
     ho_khau_id: int,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> HoKhauDetailDTO:
+    """Trả về thông tin hộ, danh sách nhân khẩu (che CCCD theo vai trò) và lịch sử."""
     uc = _build_use_cases(request)
     hk, apt, members, history = uc.get_household_detail(ho_khau_id=ho_khau_id)
     can_view_full = current_user.vai_tro == "TO_TRUONG"
@@ -287,13 +306,18 @@ def get_household_detail(
     )
 
 
-@router.patch("/ho-khau/{ho_khau_id}", response_model=dict)
+@router.patch(
+    "/ho-khau/{ho_khau_id}",
+    response_model=dict,
+    summary="Cập nhật ghi chú hộ khẩu (UC04)",
+)
 def update_household(
     ho_khau_id: int,
     payload: UpdateHoKhauRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> dict[str, object]:
+    """Cập nhật thông tin bổ sung của hộ khẩu và lưu nhật ký kiểm toán."""
     uc = _build_use_cases(request)
     hk = uc.update_household(
         actor_id=current_user.id,
@@ -304,13 +328,18 @@ def update_household(
     return {"id": hk.id, "ma_ho_khau": hk.ma_ho_khau, "ghi_chu": hk.ghi_chu}
 
 
-@router.post("/ho-khau/{ho_khau_id}/doi-chu-ho", response_model=dict)
+@router.post(
+    "/ho-khau/{ho_khau_id}/doi-chu-ho",
+    response_model=dict,
+    summary="Đổi chủ hộ khẩu (UC04)",
+)
 def change_head_of_household(
     ho_khau_id: int,
     payload: ChangeChuHoRequest,
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> dict[str, object]:
+    """Chuyển quyền chủ hộ sang nhân khẩu đang cư trú trong cùng hộ khẩu."""
     uc = _build_use_cases(request)
     hk = uc.change_head_of_household(
         actor_id=current_user.id,
@@ -323,7 +352,10 @@ def change_head_of_household(
 
 
 @router.post(
-    "/ho-khau/{ho_khau_id}/tach-ho", response_model=dict, status_code=status.HTTP_201_CREATED
+    "/ho-khau/{ho_khau_id}/tach-ho",
+    response_model=dict,
+    status_code=status.HTTP_201_CREATED,
+    summary="Tách hộ khẩu sang căn hộ trống (UC04)",
 )
 def split_household(
     ho_khau_id: int,
@@ -331,6 +363,7 @@ def split_household(
     request: Request,
     current_user: AuthenticatedUser = Depends(require_permission),
 ) -> dict[str, object]:
+    """Tách các nhân khẩu được chọn sang một căn hộ đang TRONG (tuân thủ BR01/BR02)."""
     uc = _build_use_cases(request)
     new_hk, target_apt = uc.split_household(
         actor_id=current_user.id,
