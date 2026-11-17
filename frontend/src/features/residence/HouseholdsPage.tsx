@@ -1,6 +1,17 @@
-import { EyeOutlined, HomeOutlined, PlusOutlined, SplitCellsOutlined, SwapOutlined } from "@ant-design/icons";
+import {
+  DownloadOutlined,
+  EditOutlined,
+  EyeOutlined,
+  HomeOutlined,
+  PlusOutlined,
+  SplitCellsOutlined,
+  SwapOutlined,
+  UploadOutlined,
+  UserAddOutlined,
+} from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   DatePicker,
   Descriptions,
@@ -15,15 +26,19 @@ import {
   Tag,
   Tabs,
   Typography,
+  Upload,
   message,
 } from "antd";
-import axios from "axios";
 import dayjs from "dayjs";
 import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
 import { useAuth } from "../../app/authContext";
-import { formatDateVN } from "../../shared/utils/format";
+import {
+  RESIDENT_STATUS_LABELS,
+  formatDateVN,
+  getApiErrorMessage,
+} from "../../shared/utils/format";
 
 interface CanHoItem {
   id: number;
@@ -72,29 +87,76 @@ interface HoKhauDetail {
   }>;
 }
 
-function getErrMsg(err: unknown, fallback: string): string {
-  return axios.isAxiosError(err) && err.response?.data?.detail
-    ? String(err.response.data.detail)
-    : fallback;
+interface NhanKhauSummary {
+  id: number;
+  ho_khau_id: number;
+  ma_ho_khau: string;
+  ma_can_ho: string;
+  ho_ten: string;
+  ngay_sinh: string;
+  gioi_tinh: string;
+  so_cccd: string | null;
+  quan_he_chu_ho: string | null;
+  email_lien_he: string | null;
+  trang_thai: string;
+  is_chu_ho: boolean;
 }
+
+interface ImportReport {
+  dry_run: boolean;
+  committed: boolean;
+  total_rows: number;
+  valid_rows: number;
+  created_apartments: number;
+  created_households: number;
+  created_residents: number;
+  errors: Array<{ row_number: number; field: string; message: string }>;
+}
+
+const TEMPLATE_FILES: Record<string, string> = {
+  residence: "01_CanHo_HoKhau_NhanKhau.xlsx",
+  vehicle: "02_PhuongTien.xlsx",
+  opening_debt: "03_CongNo_TonDauKy.xlsx",
+};
 
 export function HouseholdsPage() {
   const { user } = useAuth();
   const isToTruong = user?.vai_tro === "TO_TRUONG";
   const qc = useQueryClient();
 
+  const [activeTab, setActiveTab] = useState("households");
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
+  const [resSearch, setResSearch] = useState("");
+  const [resStatus, setResStatus] = useState<string | undefined>(undefined);
+  const [resPage, setResPage] = useState(1);
+
   const [aptModalOpen, setAptModalOpen] = useState(false);
   const [hkModalOpen, setHkModalOpen] = useState(false);
   const [selectedHkId, setSelectedHkId] = useState<number | null>(null);
   const [changeHeadOpen, setChangeHeadOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
+  const [addResOpen, setAddResOpen] = useState(false);
+  const [editResTarget, setEditResTarget] = useState<{
+    id: number;
+    ho_ten: string;
+    ngay_sinh: string;
+    gioi_tinh: string;
+    so_cccd: string | null;
+    quan_he_chu_ho: string | null;
+    email_lien_he: string | null;
+    trang_thai: string;
+  } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importReport, setImportReport] = useState<ImportReport | null>(null);
 
   const [aptForm] = Form.useForm();
   const [hkForm] = Form.useForm();
   const [headForm] = Form.useForm();
   const [splitForm] = Form.useForm();
+  const [addResForm] = Form.useForm();
+  const [editResForm] = Form.useForm();
 
   const householdsQuery = useQuery({
     queryKey: ["ho-khau", searchText, page],
@@ -138,7 +200,7 @@ export function HouseholdsPage() {
       aptForm.resetFields();
       void qc.invalidateQueries({ queryKey: ["can-ho"] });
     },
-    onError: (e) => message.error(getErrMsg(e, "Không thể thêm căn hộ.")),
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể thêm căn hộ.")),
   });
 
   const createHkMut = useMutation({
@@ -171,7 +233,7 @@ export function HouseholdsPage() {
       void qc.invalidateQueries({ queryKey: ["ho-khau"] });
       void qc.invalidateQueries({ queryKey: ["can-ho"] });
     },
-    onError: (e) => message.error(getErrMsg(e, "Không thể lập hộ khẩu.")),
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể lập hộ khẩu.")),
   });
 
   const changeHeadMut = useMutation({
@@ -184,7 +246,7 @@ export function HouseholdsPage() {
       void qc.invalidateQueries({ queryKey: ["ho-khau"] });
       void qc.invalidateQueries({ queryKey: ["ho-khau-detail", selectedHkId] });
     },
-    onError: (e) => message.error(getErrMsg(e, "Không thể đổi chủ hộ.")),
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể đổi chủ hộ.")),
   });
 
   const splitHkMut = useMutation({
@@ -206,17 +268,157 @@ export function HouseholdsPage() {
       void qc.invalidateQueries({ queryKey: ["can-ho"] });
       void qc.invalidateQueries({ queryKey: ["ho-khau-detail", selectedHkId] });
     },
-    onError: (e) => message.error(getErrMsg(e, "Không thể tách hộ khẩu.")),
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể tách hộ khẩu.")),
   });
+
+  const residentsQuery = useQuery({
+    queryKey: ["nhan-khau", resSearch, resStatus, resPage],
+    enabled: isToTruong && activeTab === "residents",
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ items: NhanKhauSummary[]; total: number }>(
+        "/nhan-khau",
+        {
+          params: {
+            q: resSearch || undefined,
+            trang_thai: resStatus || undefined,
+            page: resPage,
+            page_size: 10,
+          },
+        }
+      );
+      return data;
+    },
+  });
+
+  const createResMut = useMutation({
+    mutationFn: (vals: {
+      ho_ten: string;
+      ngay_sinh: dayjs.Dayjs;
+      gioi_tinh: string;
+      so_cccd?: string;
+      quan_he_chu_ho?: string;
+      email_lien_he?: string;
+      trang_thai: string;
+    }) =>
+      apiClient.post("/nhan-khau", {
+        ho_khau_id: selectedHkId,
+        ho_ten: vals.ho_ten,
+        ngay_sinh: vals.ngay_sinh.format("YYYY-MM-DD"),
+        gioi_tinh: vals.gioi_tinh,
+        so_cccd: vals.so_cccd || null,
+        quan_he_chu_ho: vals.quan_he_chu_ho || "Thành viên",
+        email_lien_he: vals.email_lien_he || null,
+        trang_thai: vals.trang_thai,
+      }),
+    onSuccess: () => {
+      message.success("Đã thêm nhân khẩu vào hộ.");
+      setAddResOpen(false);
+      addResForm.resetFields();
+      void qc.invalidateQueries({ queryKey: ["ho-khau-detail", selectedHkId] });
+      void qc.invalidateQueries({ queryKey: ["nhan-khau"] });
+      void qc.invalidateQueries({ queryKey: ["resident-demographics"] });
+    },
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể thêm nhân khẩu.")),
+  });
+
+  const updateResMut = useMutation({
+    mutationFn: ({
+      id,
+      ...vals
+    }: {
+      id: number;
+      ho_ten?: string;
+      ngay_sinh?: dayjs.Dayjs;
+      gioi_tinh?: string;
+      so_cccd?: string;
+      update_cccd?: boolean;
+      quan_he_chu_ho?: string;
+      email_lien_he?: string;
+      trang_thai?: string;
+      ly_do?: string;
+    }) =>
+      apiClient.patch(`/nhan-khau/${id}`, {
+        ho_ten: vals.ho_ten,
+        ngay_sinh: vals.ngay_sinh ? vals.ngay_sinh.format("YYYY-MM-DD") : undefined,
+        gioi_tinh: vals.gioi_tinh,
+        so_cccd: vals.so_cccd || null,
+        update_cccd: vals.update_cccd,
+        quan_he_chu_ho: vals.quan_he_chu_ho,
+        email_lien_he: vals.email_lien_he || null,
+        trang_thai: vals.trang_thai,
+        ly_do: vals.ly_do || null,
+      }),
+    onSuccess: () => {
+      message.success("Đã cập nhật thông tin nhân khẩu.");
+      setEditResTarget(null);
+      editResForm.resetFields();
+      void qc.invalidateQueries({ queryKey: ["ho-khau-detail", selectedHkId] });
+      void qc.invalidateQueries({ queryKey: ["nhan-khau"] });
+      void qc.invalidateQueries({ queryKey: ["resident-demographics"] });
+    },
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể cập nhật nhân khẩu.")),
+  });
+
+  const importMut = useMutation({
+    mutationFn: async ({ file, dryRun }: { file: File; dryRun: boolean }) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      const { data } = await apiClient.post<ImportReport>("/nhan-khau/import", formData, {
+        params: { dry_run: dryRun },
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return data;
+    },
+    onSuccess: (report) => {
+      setImportReport(report);
+      if (report.committed) {
+        message.success(
+          `Đã import thành công ${report.created_residents} nhân khẩu (${report.created_households} hộ khẩu).`
+        );
+        void qc.invalidateQueries({ queryKey: ["ho-khau"] });
+        void qc.invalidateQueries({ queryKey: ["can-ho"] });
+        void qc.invalidateQueries({ queryKey: ["nhan-khau"] });
+        void qc.invalidateQueries({ queryKey: ["resident-demographics"] });
+      }
+    },
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể đọc tệp Excel.")),
+  });
+
+  const handleDownloadTemplate = async (kind: string) => {
+    try {
+      const resp = await apiClient.get("/nhan-khau/import/template", {
+        params: { kind },
+        responseType: "blob",
+      });
+      const url = window.URL.createObjectURL(new Blob([resp.data]));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = TEMPLATE_FILES[kind] ?? "template.xlsx";
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      message.error(getApiErrorMessage(e, "Không thể tải tệp mẫu."));
+    }
+  };
 
   return (
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
         <Typography.Title level={1} className="bm-page-title" style={{ margin: 0 }}>
-          Danh sách Hộ khẩu &amp; Căn hộ (SC03 – SC04)
+          Danh sách Hộ khẩu &amp; Nhân khẩu (SC03 – SC04)
         </Typography.Title>
         {isToTruong && (
-          <Space>
+          <Space wrap>
+            <Button
+              icon={<UploadOutlined />}
+              onClick={() => {
+                setImportReport(null);
+                setImportFile(null);
+                setImportOpen(true);
+              }}
+            >
+              Import Excel &amp; Mẫu UC20
+            </Button>
             <Button icon={<HomeOutlined />} onClick={() => setAptModalOpen(true)}>
               Thêm căn hộ
             </Button>
@@ -227,49 +429,158 @@ export function HouseholdsPage() {
         )}
       </Space>
 
-      <Input.Search
-        placeholder="Tìm theo số căn hộ (A-1205), mã hộ (HK-A-1205) hoặc tên chủ hộ..."
-        allowClear
-        onSearch={(v) => {
-          setPage(1);
-          setSearchText(v);
-        }}
-        style={{ maxWidth: 480, marginBottom: 16 }}
-      />
+      <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            key: "households",
+            label: "Hộ khẩu & Căn hộ (SC03)",
+            children: (
+              <>
+                <Input.Search
+                  placeholder="Tìm theo số căn hộ (A-1205), mã hộ (HK-A-1205) hoặc tên chủ hộ..."
+                  allowClear
+                  onSearch={(v) => {
+                    setPage(1);
+                    setSearchText(v);
+                  }}
+                  style={{ maxWidth: 480, marginBottom: 16 }}
+                />
 
-      <Table<HoKhauSummary>
-        rowKey="id"
-        loading={householdsQuery.isLoading}
-        dataSource={householdsQuery.data?.items ?? []}
-        pagination={{
-          current: page,
-          pageSize: 10,
-          total: householdsQuery.data?.total ?? 0,
-          onChange: (p) => setPage(p),
-        }}
-        columns={[
-          { title: "Mã hộ khẩu", dataIndex: "ma_ho_khau" },
-          { title: "Căn hộ", dataIndex: "ma_can_ho" },
-          { title: "Diện tích (m²)", dataIndex: "dien_tich_m2" },
-          { title: "Chủ hộ", dataIndex: "ten_chu_ho", render: (v) => v ?? "—" },
-          { title: "Ngày lập", dataIndex: "ngay_lap", render: (v) => formatDateVN(v) },
-          {
-            title: "Trạng thái",
-            dataIndex: "trang_thai",
-            render: (v: string) => (
-              <Tag color={v === "HIEU_LUC" ? "green" : "default"}>
-                {v === "HIEU_LUC" ? "Hiệu lực" : "Đã đóng"}
-              </Tag>
+                <Table<HoKhauSummary>
+                  rowKey="id"
+                  loading={householdsQuery.isLoading}
+                  dataSource={householdsQuery.data?.items ?? []}
+                  pagination={{
+                    current: page,
+                    pageSize: 10,
+                    total: householdsQuery.data?.total ?? 0,
+                    onChange: (p) => setPage(p),
+                  }}
+                  columns={[
+                    { title: "Mã hộ khẩu", dataIndex: "ma_ho_khau" },
+                    { title: "Căn hộ", dataIndex: "ma_can_ho" },
+                    { title: "Diện tích (m²)", dataIndex: "dien_tich_m2" },
+                    { title: "Chủ hộ", dataIndex: "ten_chu_ho", render: (v) => v ?? "—" },
+                    { title: "Ngày lập", dataIndex: "ngay_lap", render: (v) => formatDateVN(v) },
+                    {
+                      title: "Trạng thái",
+                      dataIndex: "trang_thai",
+                      render: (v: string) => (
+                        <Tag color={v === "HIEU_LUC" ? "green" : "default"}>
+                          {v === "HIEU_LUC" ? "Hiệu lực" : "Đã đóng"}
+                        </Tag>
+                      ),
+                    },
+                    {
+                      title: "Thao tác",
+                      render: (_, row) => (
+                        <Button
+                          size="small"
+                          icon={<EyeOutlined />}
+                          onClick={() => setSelectedHkId(row.id)}
+                        >
+                          Chi tiết
+                        </Button>
+                      ),
+                    },
+                  ]}
+                />
+              </>
             ),
           },
-          {
-            title: "Thao tác",
-            render: (_, row) => (
-              <Button size="small" icon={<EyeOutlined />} onClick={() => setSelectedHkId(row.id)}>
-                Chi tiết
-              </Button>
-            ),
-          },
+          ...(isToTruong
+            ? [
+                {
+                  key: "residents",
+                  label: "Tra cứu Nhân khẩu (UC07)",
+                  children: (
+                    <>
+                      <Space wrap style={{ marginBottom: 16 }}>
+                        <Input.Search
+                          placeholder="Tìm theo họ tên, 4 số cuối CCCD, căn hộ hoặc mã hộ..."
+                          allowClear
+                          onSearch={(v) => {
+                            setResPage(1);
+                            setResSearch(v);
+                          }}
+                          style={{ width: 380 }}
+                        />
+                        <Select
+                          allowClear
+                          placeholder="Trạng thái cư trú"
+                          style={{ width: 180 }}
+                          value={resStatus}
+                          onChange={(v) => {
+                            setResPage(1);
+                            setResStatus(v);
+                          }}
+                          options={Object.entries(RESIDENT_STATUS_LABELS).map(([k, v]) => ({
+                            value: k,
+                            label: v.label,
+                          }))}
+                        />
+                      </Space>
+                      <Table<NhanKhauSummary>
+                        rowKey="id"
+                        loading={residentsQuery.isLoading}
+                        dataSource={residentsQuery.data?.items ?? []}
+                        pagination={{
+                          current: resPage,
+                          pageSize: 10,
+                          total: residentsQuery.data?.total ?? 0,
+                          onChange: (p) => setResPage(p),
+                        }}
+                        columns={[
+                          { title: "Căn hộ", dataIndex: "ma_can_ho" },
+                          { title: "Mã hộ", dataIndex: "ma_ho_khau" },
+                          { title: "Họ tên", dataIndex: "ho_ten" },
+                          { title: "Quan hệ", dataIndex: "quan_he_chu_ho", render: (v) => v ?? "—" },
+                          { title: "Ngày sinh", dataIndex: "ngay_sinh", render: formatDateVN },
+                          { title: "CCCD", dataIndex: "so_cccd", render: (v) => v ?? "—" },
+                          {
+                            title: "Trạng thái",
+                            dataIndex: "trang_thai",
+                            render: (v: string) => {
+                              const info = RESIDENT_STATUS_LABELS[v] ?? {
+                                label: v,
+                                color: "default",
+                              };
+                              return <Tag color={info.color}>{info.label}</Tag>;
+                            },
+                          },
+                          {
+                            title: "Thao tác",
+                            render: (_, r) => (
+                              <Button
+                                size="small"
+                                icon={<EditOutlined />}
+                                onClick={() => {
+                                  setEditResTarget(r);
+                                  editResForm.setFieldsValue({
+                                    ho_ten: r.ho_ten,
+                                    ngay_sinh: dayjs(r.ngay_sinh),
+                                    gioi_tinh: r.gioi_tinh,
+                                    so_cccd: r.so_cccd ?? "",
+                                    quan_he_chu_ho: r.quan_he_chu_ho ?? "",
+                                    email_lien_he: r.email_lien_he ?? "",
+                                    trang_thai: r.trang_thai,
+                                    ly_do: "",
+                                  });
+                                }}
+                              >
+                                Sửa / Biến động
+                              </Button>
+                            ),
+                          },
+                        ]}
+                      />
+                    </>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -283,6 +594,9 @@ export function HouseholdsPage() {
           isToTruong &&
           detailQuery.data?.trang_thai === "HIEU_LUC" && (
             <Space>
+              <Button type="primary" icon={<UserAddOutlined />} onClick={() => setAddResOpen(true)}>
+                Thêm nhân khẩu
+              </Button>
               <Button icon={<SwapOutlined />} onClick={() => setChangeHeadOpen(true)}>
                 Đổi chủ hộ
               </Button>
@@ -323,7 +637,45 @@ export function HouseholdsPage() {
                         { title: "Quan hệ", dataIndex: "quan_he_chu_ho" },
                         { title: "Ngày sinh", dataIndex: "ngay_sinh", render: formatDateVN },
                         { title: "CCCD", dataIndex: "so_cccd", render: (v) => v ?? "—" },
-                        { title: "Trạng thái", dataIndex: "trang_thai" },
+                        {
+                          title: "Trạng thái",
+                          dataIndex: "trang_thai",
+                          render: (v: string) => {
+                            const info = RESIDENT_STATUS_LABELS[v] ?? {
+                              label: v,
+                              color: "default",
+                            };
+                            return <Tag color={info.color}>{info.label}</Tag>;
+                          },
+                        },
+                        ...(isToTruong
+                          ? [
+                              {
+                                title: "Thao tác",
+                                render: (_: unknown, m: HoKhauDetail["nhan_khau"][number]) => (
+                                  <Button
+                                    size="small"
+                                    icon={<EditOutlined />}
+                                    onClick={() => {
+                                      setEditResTarget(m);
+                                      editResForm.setFieldsValue({
+                                        ho_ten: m.ho_ten,
+                                        ngay_sinh: dayjs(m.ngay_sinh),
+                                        gioi_tinh: m.gioi_tinh,
+                                        so_cccd: m.so_cccd ?? "",
+                                        quan_he_chu_ho: m.quan_he_chu_ho ?? "",
+                                        email_lien_he: m.email_lien_he ?? "",
+                                        trang_thai: m.trang_thai,
+                                        ly_do: "",
+                                      });
+                                    }}
+                                  >
+                                    Sửa
+                                  </Button>
+                                ),
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   ),
@@ -489,6 +841,212 @@ export function HouseholdsPage() {
             <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Modal Thêm nhân khẩu (UC05) */}
+      <Modal
+        title="Thêm nhân khẩu vào hộ (UC05)"
+        open={addResOpen}
+        onCancel={() => setAddResOpen(false)}
+        onOk={() => addResForm.submit()}
+        confirmLoading={createResMut.isPending}
+      >
+        <Form
+          form={addResForm}
+          layout="vertical"
+          initialValues={{ gioi_tinh: "NAM", trang_thai: "THUONG_TRU", quan_he_chu_ho: "Thành viên" }}
+          onFinish={(v) => createResMut.mutate(v)}
+        >
+          <Form.Item label="Họ tên" name="ho_ten" rules={[{ required: true, min: 2 }]}>
+            <Input />
+          </Form.Item>
+          <Space style={{ width: "100%" }} size={12}>
+            <Form.Item label="Ngày sinh" name="ngay_sinh" rules={[{ required: true }]}>
+              <DatePicker format="DD/MM/YYYY" />
+            </Form.Item>
+            <Form.Item label="Giới tính" name="gioi_tinh" rules={[{ required: true }]}>
+              <Select
+                style={{ width: 120 }}
+                options={[
+                  { value: "NAM", label: "Nam" },
+                  { value: "NU", label: "Nữ" },
+                  { value: "KHAC", label: "Khác" },
+                ]}
+              />
+            </Form.Item>
+          </Space>
+          <Form.Item label="Quan hệ với chủ hộ" name="quan_he_chu_ho">
+            <Input placeholder="Vợ / Chồng / Con / Thành viên" />
+          </Form.Item>
+          <Form.Item label="Số CCCD (12 chữ số, để trống nếu là trẻ em)" name="so_cccd">
+            <Input maxLength={12} placeholder="001099012345" />
+          </Form.Item>
+          <Form.Item label="Email liên hệ" name="email_lien_he">
+            <Input type="email" />
+          </Form.Item>
+          <Form.Item label="Trạng thái cư trú" name="trang_thai" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { value: "THUONG_TRU", label: "Thường trú" },
+                { value: "TAM_TRU", label: "Tạm trú" },
+              ]}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Modal Sửa / Chuyển trạng thái nhân khẩu (BR05) */}
+      <Modal
+        title={`Cập nhật nhân khẩu (${editResTarget?.ho_ten ?? ""})`}
+        open={editResTarget !== null}
+        onCancel={() => setEditResTarget(null)}
+        onOk={() => editResForm.submit()}
+        confirmLoading={updateResMut.isPending}
+      >
+        <Form
+          form={editResForm}
+          layout="vertical"
+          onFinish={(v) =>
+            editResTarget &&
+            updateResMut.mutate({
+              id: editResTarget.id,
+              ...v,
+              update_cccd: (v.so_cccd ?? "") !== (editResTarget.so_cccd ?? ""),
+            })
+          }
+        >
+          <Form.Item label="Họ tên" name="ho_ten" rules={[{ required: true, min: 2 }]}>
+            <Input />
+          </Form.Item>
+          <Space style={{ width: "100%" }} size={12}>
+            <Form.Item label="Ngày sinh" name="ngay_sinh" rules={[{ required: true }]}>
+              <DatePicker format="DD/MM/YYYY" />
+            </Form.Item>
+            <Form.Item label="Giới tính" name="gioi_tinh" rules={[{ required: true }]}>
+              <Select
+                style={{ width: 120 }}
+                options={[
+                  { value: "NAM", label: "Nam" },
+                  { value: "NU", label: "Nữ" },
+                  { value: "KHAC", label: "Khác" },
+                ]}
+              />
+            </Form.Item>
+          </Space>
+          <Form.Item label="Quan hệ với chủ hộ" name="quan_he_chu_ho">
+            <Input />
+          </Form.Item>
+          <Form.Item label="Số CCCD (12 chữ số)" name="so_cccd">
+            <Input maxLength={12} />
+          </Form.Item>
+          <Form.Item label="Trạng thái cư trú (BR05 — không xóa vật lý)" name="trang_thai">
+            <Select
+              options={Object.entries(RESIDENT_STATUS_LABELS).map(([k, v]) => ({
+                value: k,
+                label: v.label,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item label="Lý do biến động (khi chuyển đi / khai tử)" name="ly_do">
+            <Input placeholder="Chuyển sang địa phương khác..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Modal Import Excel & Tải bộ 3 mẫu Data Migration (UC05, UC20) */}
+      <Modal
+        title="Import Excel Dân cư & Bộ mẫu Data Migration (UC05 / UC20)"
+        open={importOpen}
+        width={720}
+        onCancel={() => setImportOpen(false)}
+        footer={null}
+      >
+        <Typography.Paragraph>
+          Tải bộ 3 tệp Excel mẫu chuẩn (có sẵn DataValidation định dạng ngày &amp; 12 số CCCD):
+        </Typography.Paragraph>
+        <Space wrap style={{ marginBottom: 16 }}>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={() => void handleDownloadTemplate("residence")}
+          >
+            01. Căn hộ – Hộ khẩu – Nhân khẩu
+          </Button>
+          <Button icon={<DownloadOutlined />} onClick={() => void handleDownloadTemplate("vehicle")}>
+            02. Phương tiện
+          </Button>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={() => void handleDownloadTemplate("opening_debt")}
+          >
+            03. Công nợ tồn đầu kỳ
+          </Button>
+        </Space>
+
+        <div style={{ marginBottom: 16 }}>
+          <Upload
+            accept=".xlsx"
+            maxCount={1}
+            beforeUpload={(file) => {
+              setImportFile(file);
+              setImportReport(null);
+              return false;
+            }}
+            onRemove={() => {
+              setImportFile(null);
+              setImportReport(null);
+            }}
+          >
+            <Button icon={<UploadOutlined />}>Chọn tệp .xlsx để kiểm tra / import</Button>
+          </Upload>
+        </div>
+
+        <Space style={{ marginBottom: 16 }}>
+          <Button
+            disabled={!importFile}
+            loading={importMut.isPending}
+            onClick={() => importFile && importMut.mutate({ file: importFile, dryRun: true })}
+          >
+            Kiểm tra thử (Dry-run)
+          </Button>
+          <Button
+            type="primary"
+            disabled={!importFile}
+            loading={importMut.isPending}
+            onClick={() => importFile && importMut.mutate({ file: importFile, dryRun: false })}
+          >
+            Xác nhận Import chính thức
+          </Button>
+        </Space>
+
+        {importReport && (
+          <>
+            <Alert
+              type={importReport.errors.length === 0 ? "success" : "error"}
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={
+                importReport.committed
+                  ? `Đã ghi chính thức: ${importReport.created_apartments} căn hộ, ${importReport.created_households} hộ khẩu, ${importReport.created_residents} nhân khẩu.`
+                  : importReport.errors.length === 0
+                    ? `Kiểm tra hợp lệ (${importReport.valid_rows}/${importReport.total_rows} dòng). Dự kiến tạo ${importReport.created_apartments} căn hộ, ${importReport.created_households} hộ khẩu, ${importReport.created_residents} nhân khẩu.`
+                    : `Phát hiện ${importReport.errors.length} lỗi trong ${importReport.total_rows} dòng. Không có dữ liệu nào bị ghi dở.`
+              }
+            />
+            {importReport.errors.length > 0 && (
+              <Table
+                size="small"
+                rowKey={(r) => `${r.row_number}-${r.field}`}
+                pagination={{ pageSize: 5 }}
+                dataSource={importReport.errors}
+                columns={[
+                  { title: "Dòng", dataIndex: "row_number", width: 80 },
+                  { title: "Cột", dataIndex: "field", width: 140 },
+                  { title: "Chi tiết lỗi", dataIndex: "message" },
+                ]}
+              />
+            )}
+          </>
+        )}
       </Modal>
     </div>
   );

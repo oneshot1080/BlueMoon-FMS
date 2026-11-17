@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -6,11 +8,13 @@ from app.modules.residence.adapters.outbound.models import (
     HoKhauORM,
     LichSuHoKhauORM,
     NhanKhauORM,
+    TamTruTamVangORM,
 )
 from app.modules.residence.application.ports import (
     CanHoRepositoryPort,
     HoKhauRepositoryPort,
     NhanKhauRepositoryPort,
+    TamTruTamVangRepositoryPort,
 )
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 
@@ -57,6 +61,14 @@ class PostgresHoKhauRepository(HoKhauRepositoryPort):
         return int(
             self._uow.active_session.scalar(
                 select(func.count(HoKhauORM.id)).where(HoKhauORM.can_ho_id == can_ho_id)
+            )
+            or 0
+        )
+
+    def count_active(self) -> int:
+        return int(
+            self._uow.active_session.scalar(
+                select(func.count(HoKhauORM.id)).where(HoKhauORM.trang_thai == "HIEU_LUC")
             )
             or 0
         )
@@ -124,14 +136,14 @@ class PostgresNhanKhauRepository(NhanKhauRepositoryPort):
             select(NhanKhauORM).where(NhanKhauORM.id == nhan_khau_id)
         )
 
-    def exists_active_cccd_hmac(self, cccd_hmac: str) -> bool:
-        found = self._uow.active_session.scalar(
-            select(NhanKhauORM.id).where(
-                NhanKhauORM.so_cccd_hmac == cccd_hmac,
-                NhanKhauORM.trang_thai.in_(("THUONG_TRU", "TAM_TRU")),
-            )
+    def exists_active_cccd_hmac(self, cccd_hmac: str, *, exclude_id: int | None = None) -> bool:
+        stmt = select(NhanKhauORM.id).where(
+            NhanKhauORM.so_cccd_hmac == cccd_hmac,
+            NhanKhauORM.trang_thai.in_(("THUONG_TRU", "TAM_TRU")),
         )
-        return found is not None
+        if exclude_id is not None:
+            stmt = stmt.where(NhanKhauORM.id != exclude_id)
+        return self._uow.active_session.scalar(stmt) is not None
 
     def list_by_household(self, ho_khau_id: int) -> list[NhanKhauORM]:
         return list(
@@ -142,5 +154,117 @@ class PostgresNhanKhauRepository(NhanKhauRepositoryPort):
             )
         )
 
+    def list_paginated(
+        self,
+        *,
+        q: str | None = None,
+        ho_khau_id: int | None = None,
+        trang_thai: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[tuple[NhanKhauORM, HoKhauORM, CanHoORM]], int]:
+        stmt = (
+            select(NhanKhauORM, HoKhauORM, CanHoORM)
+            .join(HoKhauORM, NhanKhauORM.ho_khau_id == HoKhauORM.id)
+            .join(CanHoORM, HoKhauORM.can_ho_id == CanHoORM.id)
+        )
+        if ho_khau_id is not None:
+            stmt = stmt.where(NhanKhauORM.ho_khau_id == ho_khau_id)
+        if trang_thai:
+            stmt = stmt.where(NhanKhauORM.trang_thai == trang_thai)
+        if q:
+            clean_q = q.strip()
+            kw = f"%{clean_q}%"
+            stmt = stmt.where(
+                or_(
+                    NhanKhauORM.ho_ten.ilike(kw),
+                    NhanKhauORM.so_cccd_last4 == clean_q,
+                    HoKhauORM.ma_ho_khau.ilike(kw),
+                    CanHoORM.ma_can_ho.ilike(kw),
+                )
+            )
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        total = int(self._uow.active_session.scalar(count_stmt) or 0)
+        offset = (page - 1) * page_size
+        rows = list(
+            self._uow.active_session.execute(
+                stmt.order_by(CanHoORM.ma_can_ho, NhanKhauORM.id).offset(offset).limit(page_size)
+            ).all()
+        )
+        return [(r[0], r[1], r[2]) for r in rows], total
+
+    def list_all(self) -> list[NhanKhauORM]:
+        return list(self._uow.active_session.scalars(select(NhanKhauORM).order_by(NhanKhauORM.id)))
+
     def add(self, nhan_khau: NhanKhauORM) -> None:
         self._uow.active_session.add(nhan_khau)
+
+
+class PostgresTamTruTamVangRepository(TamTruTamVangRepositoryPort):
+    def __init__(self, uow: SQLAlchemyUnitOfWork) -> None:
+        self._uow = uow
+
+    def get_by_id(self, record_id: int) -> TamTruTamVangORM | None:
+        return self._uow.active_session.scalar(
+            select(TamTruTamVangORM).where(TamTruTamVangORM.id == record_id)
+        )
+
+    def list_paginated(
+        self,
+        *,
+        q: str | None = None,
+        loai: str | None = None,
+        trang_thai: str | None = None,
+        expiring_within_days: int | None = None,
+        as_of: date | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[tuple[TamTruTamVangORM, CanHoORM, NhanKhauORM | None]], int]:
+        stmt = (
+            select(TamTruTamVangORM, CanHoORM, NhanKhauORM)
+            .join(CanHoORM, TamTruTamVangORM.can_ho_id == CanHoORM.id)
+            .outerjoin(NhanKhauORM, TamTruTamVangORM.nhan_khau_id == NhanKhauORM.id)
+        )
+        if loai:
+            stmt = stmt.where(TamTruTamVangORM.loai == loai)
+        if trang_thai:
+            stmt = stmt.where(TamTruTamVangORM.trang_thai == trang_thai)
+        if expiring_within_days is not None:
+            ref = as_of or date.today()
+            deadline = ref + timedelta(days=expiring_within_days)
+            stmt = stmt.where(
+                TamTruTamVangORM.trang_thai == "HIEU_LUC",
+                TamTruTamVangORM.den_ngay >= ref,
+                TamTruTamVangORM.den_ngay <= deadline,
+            )
+        if q:
+            clean_q = q.strip()
+            kw = f"%{clean_q}%"
+            stmt = stmt.where(
+                or_(
+                    TamTruTamVangORM.ho_ten_khach.ilike(kw),
+                    TamTruTamVangORM.so_cccd_khach_last4 == clean_q,
+                    CanHoORM.ma_can_ho.ilike(kw),
+                )
+            )
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        total = int(self._uow.active_session.scalar(count_stmt) or 0)
+        offset = (page - 1) * page_size
+        rows = list(
+            self._uow.active_session.execute(
+                stmt.order_by(TamTruTamVangORM.den_ngay.asc(), TamTruTamVangORM.id.desc())
+                .offset(offset)
+                .limit(page_size)
+            ).all()
+        )
+        return [(r[0], r[1], r[2]) for r in rows], total
+
+    def list_active(self) -> list[TamTruTamVangORM]:
+        return list(
+            self._uow.active_session.scalars(
+                select(TamTruTamVangORM).where(TamTruTamVangORM.trang_thai == "HIEU_LUC")
+            )
+        )
+
+    def add(self, record: TamTruTamVangORM) -> None:
+        self._uow.active_session.add(record)

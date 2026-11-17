@@ -7,6 +7,7 @@ import { AdminPage } from "./features/admin/AdminPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { HouseholdsPage } from "./features/residence/HouseholdsPage";
+import { TempResidencePage } from "./features/residence/TempResidencePage";
 import { AppLayout } from "./shared/components/AppLayout";
 
 function Placeholder({ title }: { title: string }) {
@@ -48,10 +49,7 @@ export function App() {
                   <Routes>
                     <Route path="/" element={<DashboardPage />} />
                     <Route path="/ho-khau" element={<HouseholdsPage />} />
-                    <Route
-                      path="/tam-tru-vang"
-                      element={<Placeholder title="Quản lý Tạm trú / Tạm vắng (SC05)" />}
-                    />
+                    <Route path="/tam-tru-vang" element={<TempResidencePage />} />
                     <Route
                       path="/thu-phi"
                       element={<Placeholder title="Quản lý Thu phí & Phiếu thu gộp (SC06–SC09)" />}
