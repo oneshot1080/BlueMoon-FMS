@@ -62,3 +62,11 @@ class CasbinRuleORM(Base):
     v3: Mapped[str | None] = mapped_column(String(255), nullable=True)
     v4: Mapped[str | None] = mapped_column(String(255), nullable=True)
     v5: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    def __str__(self) -> str:
+        parts = [self.ptype]
+        for v in (self.v0, self.v1, self.v2, self.v3, self.v4, self.v5):
+            if v is None:
+                break
+            parts.append(v)
+        return ", ".join(parts)

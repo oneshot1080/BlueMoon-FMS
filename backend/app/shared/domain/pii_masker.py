@@ -26,3 +26,29 @@ def scrub_pii_text(text: str) -> str:
     scrubbed = _CCCD_DIGITS_RE.sub("[REDACTED_CCCD]", text)
     scrubbed = _BEARER_RE.sub(r"\1[REDACTED_JWT]", scrubbed)
     return scrubbed
+
+
+_SENSITIVE_KEYS = frozenset(
+    {"so_cccd", "so_cccd_khach", "password", "hashed_password", "token", "jwt"}
+)
+
+
+def sanitize_audit_payload(data: object) -> object:
+    """Recursively mask CCCD/passwords inside JSONB audit payloads before persisting."""
+    if isinstance(data, dict):
+        result: dict[str, object] = {}
+        for k, v in data.items():
+            key_lower = str(k).lower()
+            if any(sk in key_lower for sk in _SENSITIVE_KEYS):
+                if "cccd" in key_lower and isinstance(v, str):
+                    result[k] = mask_cccd(v)
+                else:
+                    result[k] = "[REDACTED]"
+            else:
+                result[k] = sanitize_audit_payload(v)
+        return result
+    if isinstance(data, list):
+        return [sanitize_audit_payload(item) for item in data]
+    if isinstance(data, str):
+        return scrub_pii_text(data)
+    return data

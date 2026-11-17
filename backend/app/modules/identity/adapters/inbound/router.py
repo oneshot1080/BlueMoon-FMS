@@ -1,0 +1,232 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Request, status
+from pydantic import BaseModel, Field
+
+from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
+from app.modules.identity.adapters.inbound.dependencies import (
+    AuthenticatedUser,
+    get_client_ip,
+    get_container,
+    get_current_user,
+    require_permission,
+)
+from app.modules.identity.adapters.outbound.pg_repos import (
+    PostgresSessionRepository,
+    PostgresUserRepository,
+)
+from app.modules.identity.application.use_cases import IdentityUseCases
+from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
+
+router = APIRouter(prefix="/api/v1", tags=["Xác thực & Quản trị"])
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class UserSummaryDTO(BaseModel):
+    id: uuid.UUID
+    email: str
+    ho_ten: str
+    vai_tro: str
+    is_active: bool
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserSummaryDTO
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str = Field(min_length=8)
+
+
+class CreateUserRequest(BaseModel):
+    email: str
+    password: str = Field(min_length=8)
+    ho_ten: str = Field(min_length=2, max_length=100)
+    vai_tro: str
+
+
+class UpdateUserRequest(BaseModel):
+    ho_ten: str | None = Field(default=None, min_length=2, max_length=100)
+    vai_tro: str | None = None
+    is_active: bool | None = None
+
+
+class CasbinPolicyDTO(BaseModel):
+    sub: str
+    obj: str
+    act: str
+
+
+def _build_use_cases(request: Request) -> IdentityUseCases:
+    c = get_container(request)
+    uow = SQLAlchemyUnitOfWork(c.session_factory)
+    return IdentityUseCases(
+        uow=uow,
+        users=PostgresUserRepository(uow),
+        sessions=PostgresSessionRepository(uow),
+        audit=PostgresAuditAdapter(uow),
+        hasher=c.password_hasher,
+        tokens=c.token_service,
+        policy=c.policy_engine,
+        max_failed_attempts=c.settings.login_max_failed_attempts,
+        lockout_minutes=c.settings.login_lockout_minutes,
+        session_hours=c.settings.session_absolute_hours,
+    )
+
+
+@router.post("/auth/jwt/login", response_model=LoginResponse)
+def login(payload: LoginRequest, request: Request) -> LoginResponse:
+    uc = _build_use_cases(request)
+    token, user = uc.login(
+        email=payload.email, password=payload.password, client_ip=get_client_ip(request)
+    )
+    return LoginResponse(
+        access_token=token,
+        user=UserSummaryDTO(
+            id=user.id,
+            email=user.email,
+            ho_ten=user.ho_ten,
+            vai_tro=user.vai_tro,
+            is_active=user.is_active,
+        ),
+    )
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: Request,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> None:
+    uc = _build_use_cases(request)
+    uc.logout(user_id=current_user.id, jti=current_user.jti, client_ip=get_client_ip(request))
+
+
+@router.post("/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> None:
+    uc = _build_use_cases(request)
+    uc.change_password(
+        user_id=current_user.id,
+        old_password=payload.old_password,
+        new_password=payload.new_password,
+        client_ip=get_client_ip(request),
+    )
+
+
+@router.get("/auth/me", response_model=UserSummaryDTO)
+def get_me(current_user: AuthenticatedUser = Depends(get_current_user)) -> UserSummaryDTO:
+    return UserSummaryDTO(
+        id=current_user.id,
+        email=current_user.email,
+        ho_ten=current_user.ho_ten,
+        vai_tro=current_user.vai_tro,
+        is_active=True,
+    )
+
+
+@router.get("/admin/users", response_model=list[UserSummaryDTO])
+def list_users(
+    request: Request,
+    _: AuthenticatedUser = Depends(require_permission),
+) -> list[UserSummaryDTO]:
+    uc = _build_use_cases(request)
+    return [
+        UserSummaryDTO(
+            id=u.id, email=u.email, ho_ten=u.ho_ten, vai_tro=u.vai_tro, is_active=u.is_active
+        )
+        for u in uc.list_users()
+    ]
+
+
+@router.post("/admin/users", response_model=UserSummaryDTO, status_code=status.HTTP_201_CREATED)
+def create_user(
+    payload: CreateUserRequest,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(require_permission),
+) -> UserSummaryDTO:
+    uc = _build_use_cases(request)
+    u = uc.create_user(
+        actor_id=current_user.id,
+        email=payload.email,
+        password=payload.password,
+        ho_ten=payload.ho_ten,
+        vai_tro=payload.vai_tro,
+        client_ip=get_client_ip(request),
+    )
+    return UserSummaryDTO(
+        id=u.id, email=u.email, ho_ten=u.ho_ten, vai_tro=u.vai_tro, is_active=u.is_active
+    )
+
+
+@router.patch("/admin/users/{user_id}", response_model=UserSummaryDTO)
+def update_user(
+    user_id: uuid.UUID,
+    payload: UpdateUserRequest,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(require_permission),
+) -> UserSummaryDTO:
+    uc = _build_use_cases(request)
+    u = uc.update_user(
+        actor_id=current_user.id,
+        target_user_id=user_id,
+        ho_ten=payload.ho_ten,
+        vai_tro=payload.vai_tro,
+        is_active=payload.is_active,
+        client_ip=get_client_ip(request),
+    )
+    return UserSummaryDTO(
+        id=u.id, email=u.email, ho_ten=u.ho_ten, vai_tro=u.vai_tro, is_active=u.is_active
+    )
+
+
+@router.get("/admin/casbin-policies", response_model=list[CasbinPolicyDTO])
+def list_casbin_policies(
+    request: Request,
+    _: AuthenticatedUser = Depends(require_permission),
+) -> list[CasbinPolicyDTO]:
+    uc = _build_use_cases(request)
+    return [CasbinPolicyDTO(sub=s, obj=o, act=a) for s, o, a in uc.list_policies()]
+
+
+@router.post("/admin/casbin-policies", status_code=status.HTTP_201_CREATED)
+def add_casbin_policy(
+    payload: CasbinPolicyDTO,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(require_permission),
+) -> dict[str, bool]:
+    uc = _build_use_cases(request)
+    added = uc.add_policy(
+        actor_id=current_user.id,
+        sub=payload.sub,
+        obj=payload.obj,
+        act=payload.act,
+        client_ip=get_client_ip(request),
+    )
+    return {"added": added}
+
+
+@router.delete("/admin/casbin-policies")
+def delete_casbin_policy(
+    payload: CasbinPolicyDTO,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(require_permission),
+) -> dict[str, bool]:
+    uc = _build_use_cases(request)
+    removed = uc.remove_policy(
+        actor_id=current_user.id,
+        sub=payload.sub,
+        obj=payload.obj,
+        act=payload.act,
+        client_ip=get_client_ip(request),
+    )
+    return {"removed": removed}
