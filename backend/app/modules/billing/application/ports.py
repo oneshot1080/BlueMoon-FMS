@@ -1,0 +1,124 @@
+from abc import ABC, abstractmethod
+
+from app.modules.billing.adapters.outbound.models import (
+    BangGiaBacThangORM,
+    ChiSoDichVuORM,
+    ChiTietPhieuThuORM,
+    CongNoHoKhauORM,
+    DotThuKhoanThuORM,
+    DotThuORM,
+    KhoanThuORM,
+    PhieuThuORM,
+)
+from app.modules.residence.adapters.outbound.models import CanHoORM, HoKhauORM
+
+
+class KhoanThuRepositoryPort(ABC):
+    @abstractmethod
+    def get_by_id(self, khoan_thu_id: int) -> KhoanThuORM | None: ...
+
+    @abstractmethod
+    def list_all(self, *, is_active: bool | None = None) -> list[KhoanThuORM]: ...
+
+    @abstractmethod
+    def list_tiers(self, khoan_thu_id: int) -> list[BangGiaBacThangORM]: ...
+
+    @abstractmethod
+    def replace_tiers(self, khoan_thu_id: int, tiers: list[BangGiaBacThangORM]) -> None: ...
+
+    @abstractmethod
+    def add(self, khoan_thu: KhoanThuORM) -> None: ...
+
+
+class DotThuRepositoryPort(ABC):
+    @abstractmethod
+    def get_by_id(self, dot_thu_id: int) -> DotThuORM | None: ...
+
+    @abstractmethod
+    def list_all(self) -> list[DotThuORM]: ...
+
+    @abstractmethod
+    def list_dot_items(self, dot_thu_id: int) -> list[tuple[DotThuKhoanThuORM, KhoanThuORM]]: ...
+
+    @abstractmethod
+    def add(self, dot_thu: DotThuORM) -> None: ...
+
+    @abstractmethod
+    def add_dot_item(self, item: DotThuKhoanThuORM) -> None: ...
+
+
+class CongNoRepositoryPort(ABC):
+    @abstractmethod
+    def list_by_household_for_update(
+        self, ho_khau_id: int
+    ) -> list[tuple[CongNoHoKhauORM, DotThuORM, KhoanThuORM]]: ...
+
+    @abstractmethod
+    def list_by_household_readonly(
+        self, ho_khau_id: int
+    ) -> list[tuple[CongNoHoKhauORM, DotThuORM, KhoanThuORM]]: ...
+
+    @abstractmethod
+    def list_by_dot_thu(
+        self, dot_thu_id: int
+    ) -> list[tuple[CongNoHoKhauORM, HoKhauORM, CanHoORM, KhoanThuORM]]: ...
+
+    @abstractmethod
+    def get_by_ids_for_update(
+        self, cong_no_ids: list[int]
+    ) -> dict[int, tuple[CongNoHoKhauORM, DotThuORM]]: ...
+
+    @abstractmethod
+    def add(self, debt: CongNoHoKhauORM) -> None: ...
+
+
+class PhieuThuRepositoryPort(ABC):
+    @abstractmethod
+    def get_by_id(self, phieu_thu_id: int) -> PhieuThuORM | None: ...
+
+    @abstractmethod
+    def get_by_idempotency_key(self, key: str) -> PhieuThuORM | None: ...
+
+    @abstractmethod
+    def list_paginated(
+        self,
+        *,
+        ho_khau_id: int | None = None,
+        dot_thu_id: int | None = None,
+        trang_thai: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[tuple[PhieuThuORM, HoKhauORM, CanHoORM, DotThuORM]], int]: ...
+
+    @abstractmethod
+    def list_lines(self, phieu_thu_id: int) -> list[tuple[ChiTietPhieuThuORM, KhoanThuORM]]: ...
+
+    @abstractmethod
+    def add(self, phieu_thu: PhieuThuORM) -> None: ...
+
+    @abstractmethod
+    def add_line(self, line: ChiTietPhieuThuORM) -> None: ...
+
+
+class BillingContextQueryPort(ABC):
+    @abstractmethod
+    def list_active_households(self) -> list[tuple[HoKhauORM, CanHoORM]]: ...
+
+    @abstractmethod
+    def get_household_detail(
+        self, ho_khau_id: int
+    ) -> tuple[HoKhauORM, CanHoORM, str | None] | None: ...
+
+    @abstractmethod
+    def list_active_vehicle_counts_by_household(self) -> dict[int, dict[str, int]]: ...
+
+    @abstractmethod
+    def list_meter_readings_for_period(
+        self, ky_thang: str
+    ) -> dict[tuple[int, str], ChiSoDichVuORM]: ...
+
+    @abstractmethod
+    def get_collector_name(self, tai_khoan_id: object) -> str | None: ...
+
+    @abstractmethod
+    def flush(self) -> None: ...

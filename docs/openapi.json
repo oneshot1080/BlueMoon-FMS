@@ -1559,6 +1559,685 @@
         ]
       }
     },
+    "/api/v1/khoan-thu": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Danh sách khoản thu & bảng giá (UC08)",
+        "description": "Liệt kê tất cả khoản thu cùng bảng giá bậc thang / loại xe đi kèm.",
+        "operationId": "list_khoan_thu_api_v1_khoan_thu_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KhoanThuDTO"
+                  },
+                  "title": "Response List Khoan Thu Api V1 Khoan Thu Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Tạo khoản thu mới & bảng giá (UC08)",
+        "description": "Cấu hình khoản thu bắt buộc/tự nguyện (THEO_M2, THEO_XE, THEO_CHI_SO, CO_DINH, TU_NGUYEN).",
+        "operationId": "create_khoan_thu_api_v1_khoan_thu_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKhoanThuRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KhoanThuDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/khoan-thu/{khoan_thu_id}": {
+      "patch": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Cập nhật khoản thu / ngừng sử dụng (UC08, BR04)",
+        "description": "Cập nhật đơn giá hoặc ẩn khoản thu (không xóa vật lý theo BR04).",
+        "operationId": "update_khoan_thu_api_v1_khoan_thu__khoan_thu_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "khoan_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Khoan Thu Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKhoanThuRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KhoanThuDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dot-thu": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Danh sách đợt thu phí (UC09)",
+        "description": "Lấy danh sách các đợt thu từ mới nhất đến cũ nhất.",
+        "operationId": "list_dot_thu_api_v1_dot_thu_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DotThuDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Dot Thu Api V1 Dot Thu Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Mở đợt thu gộp khoản, chụp snapshot giá & sinh công nợ (UC09, BR03, BR07)",
+        "description": "Tạo đợt thu gộp khoản, chụp snapshot giá và sinh CONG_NO_HO_KHAU cho khoản bắt buộc.",
+        "operationId": "create_dot_thu_api_v1_dot_thu_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDotThuRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DotThuCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/dot-thu/{dot_thu_id}": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Xem chi tiết đợt thu, snapshot giá & công nợ các hộ (UC09)",
+        "description": "Trả về thông tin đợt thu, snapshot đơn giá áp dụng và danh sách công nợ từng hộ.",
+        "operationId": "get_dot_thu_detail_api_v1_dot_thu__dot_thu_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DotThuDetailDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dot-thu/{dot_thu_id}/khoa": {
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Khóa sổ đợt thu (BR04)",
+        "description": "Chuyển trạng thái đợt thu sang DA_KHOA (ngăn thu thêm hoặc hủy phiếu liên quan).",
+        "operationId": "lock_dot_thu_api_v1_dot_thu__dot_thu_id__khoa_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DotThuDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cong-no/ho-khau/{ho_khau_id}": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Tra cứu công nợ đợt hiện tại + nợ cũ tích lũy của hộ khẩu (UC10)",
+        "description": "Tổng hợp nợ bắt buộc của đợt hiện tại, nợ cũ các đợt trước và các khoản tự nguyện.",
+        "operationId": "get_household_debts_api_v1_cong_no_ho_khau__ho_khau_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ho_khau_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ho Khau Id"
+            }
+          },
+          {
+            "name": "dot_thu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdDebtSummaryDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/phieu-thu": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Danh sách phiếu thu đã lập (UC10, UC19)",
+        "description": "Tra cứu danh sách phiếu thu (kèm trạng thái HIEU_LUC / DA_HUY) phân trang.",
+        "operationId": "list_receipts_api_v1_phieu_thu_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ho_khau_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ho Khau Id"
+            }
+          },
+          {
+            "name": "dot_thu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dot Thu Id"
+            }
+          },
+          {
+            "name": "trang_thai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trang Thai"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhieuThuListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Ghi nhận nộp tiền (đủ hoặc một phần + tự nguyện) có FOR UPDATE & Idempotency (UC10)",
+        "description": "Lập phiếu thu nhiều lần, khóa hàng công nợ FOR UPDATE, phân bổ nợ cũ trước rồi tới nợ mới.",
+        "operationId": "create_receipt_api_v1_phieu_thu_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhieuThuRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhieuThuDetailDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/phieu-thu/{phieu_thu_id}": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Xem chi tiết phiếu thu để hiển thị và in (UC10)",
+        "description": "Trả về đầy đủ thông tin phiếu thu và phân bổ chi tiết phục vụ in HTML @media print.",
+        "operationId": "get_receipt_detail_api_v1_phieu_thu__phieu_thu_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "phieu_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Phieu Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhieuThuDetailDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/phieu-thu/{phieu_thu_id}/huy": {
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Hủy phiếu thu lập sai kèm lý do & hoàn trả công nợ (UC19, BR04)",
+        "description": "Chuyển phiếu thu sang DA_HUY (không xóa vật lý), hoàn trả số đã nộp về CONG_NO_HO_KHAU.",
+        "operationId": "cancel_receipt_api_v1_phieu_thu__phieu_thu_id__huy_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "phieu_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Phieu Thu Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPhieuThuRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Receipt Api V1 Phieu Thu  Phieu Thu Id  Huy Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -1726,6 +2405,21 @@
         ],
         "title": "CanHoDTO"
       },
+      "CancelPhieuThuRequest": {
+        "properties": {
+          "ly_do_huy": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Ly Do Huy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ly_do_huy"
+        ],
+        "title": "CancelPhieuThuRequest"
+      },
       "CasbinPolicyDTO": {
         "properties": {
           "sub": {
@@ -1874,6 +2568,53 @@
         ],
         "title": "CreateCanHoRequest"
       },
+      "CreateDotThuRequest": {
+        "properties": {
+          "ten_dot": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Ten Dot"
+          },
+          "ky_thang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ky Thang"
+          },
+          "ngay_bat_dau": {
+            "type": "string",
+            "format": "date",
+            "title": "Ngay Bat Dau"
+          },
+          "han_nop": {
+            "type": "string",
+            "format": "date",
+            "title": "Han Nop"
+          },
+          "khoan_thu_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Khoan Thu Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ten_dot",
+          "ngay_bat_dau",
+          "han_nop",
+          "khoan_thu_ids"
+        ],
+        "title": "CreateDotThuRequest"
+      },
       "CreateHoKhauRequest": {
         "properties": {
           "can_ho_id": {
@@ -1907,6 +2648,66 @@
           "chu_ho"
         ],
         "title": "CreateHoKhauRequest"
+      },
+      "CreateKhoanThuRequest": {
+        "properties": {
+          "ten_khoan_thu": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Ten Khoan Thu"
+          },
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "cach_tinh": {
+            "type": "string",
+            "title": "Cach Tinh"
+          },
+          "loai_dich_vu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loai Dich Vu"
+          },
+          "don_gia_mac_dinh": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Don Gia Mac Dinh",
+            "default": 0
+          },
+          "don_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Don Vi"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/PriceTierDTO"
+            },
+            "type": "array",
+            "title": "Tiers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ten_khoan_thu",
+          "loai",
+          "cach_tinh"
+        ],
+        "title": "CreateKhoanThuRequest"
       },
       "CreateNhanKhauRequest": {
         "properties": {
@@ -1977,6 +2778,54 @@
           "gioi_tinh"
         ],
         "title": "CreateNhanKhauRequest"
+      },
+      "CreatePhieuThuRequest": {
+        "properties": {
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "so_tien_nop_bat_buoc": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "So Tien Nop Bat Buoc",
+            "default": 0
+          },
+          "hinh_thuc_nop": {
+            "type": "string",
+            "title": "Hinh Thuc Nop"
+          },
+          "voluntary_items": {
+            "items": {
+              "$ref": "#/components/schemas/VoluntaryContributionRequest"
+            },
+            "type": "array",
+            "title": "Voluntary Items"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_thu_id",
+          "ho_khau_id",
+          "hinh_thuc_nop"
+        ],
+        "title": "CreatePhieuThuRequest"
       },
       "CreateTamTruTamVangRequest": {
         "properties": {
@@ -2116,6 +2965,209 @@
           "vai_tro"
         ],
         "title": "CreateUserRequest"
+      },
+      "DotThuCongNoRowDTO": {
+        "properties": {
+          "cong_no_id": {
+            "type": "integer",
+            "title": "Cong No Id"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "khoan_thu_id": {
+            "type": "integer",
+            "title": "Khoan Thu Id"
+          },
+          "ten_khoan_thu": {
+            "type": "string",
+            "title": "Ten Khoan Thu"
+          },
+          "so_tien_phai_nop": {
+            "type": "integer",
+            "title": "So Tien Phai Nop"
+          },
+          "so_tien_da_nop": {
+            "type": "integer",
+            "title": "So Tien Da Nop"
+          },
+          "con_lai": {
+            "type": "integer",
+            "title": "Con Lai"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cong_no_id",
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "khoan_thu_id",
+          "ten_khoan_thu",
+          "so_tien_phai_nop",
+          "so_tien_da_nop",
+          "con_lai",
+          "trang_thai"
+        ],
+        "title": "DotThuCongNoRowDTO"
+      },
+      "DotThuCreateResponse": {
+        "properties": {
+          "dot_thu": {
+            "$ref": "#/components/schemas/DotThuDTO"
+          },
+          "created_debts": {
+            "type": "integer",
+            "title": "Created Debts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_thu",
+          "created_debts"
+        ],
+        "title": "DotThuCreateResponse"
+      },
+      "DotThuDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ten_dot": {
+            "type": "string",
+            "title": "Ten Dot"
+          },
+          "ky_thang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ky Thang"
+          },
+          "ngay_bat_dau": {
+            "type": "string",
+            "format": "date",
+            "title": "Ngay Bat Dau"
+          },
+          "han_nop": {
+            "type": "string",
+            "format": "date",
+            "title": "Han Nop"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ten_dot",
+          "ky_thang",
+          "ngay_bat_dau",
+          "han_nop",
+          "trang_thai"
+        ],
+        "title": "DotThuDTO"
+      },
+      "DotThuDetailDTO": {
+        "properties": {
+          "dot_thu": {
+            "$ref": "#/components/schemas/DotThuDTO"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DotThuItemSnapshotDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "debts": {
+            "items": {
+              "$ref": "#/components/schemas/DotThuCongNoRowDTO"
+            },
+            "type": "array",
+            "title": "Debts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_thu",
+          "items",
+          "debts"
+        ],
+        "title": "DotThuDetailDTO"
+      },
+      "DotThuItemSnapshotDTO": {
+        "properties": {
+          "khoan_thu_id": {
+            "type": "integer",
+            "title": "Khoan Thu Id"
+          },
+          "ten_khoan_thu": {
+            "type": "string",
+            "title": "Ten Khoan Thu"
+          },
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "cach_tinh": {
+            "type": "string",
+            "title": "Cach Tinh"
+          },
+          "don_gia_ap_dung": {
+            "type": "integer",
+            "title": "Don Gia Ap Dung"
+          },
+          "bang_gia_snapshot": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bang Gia Snapshot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "khoan_thu_id",
+          "ten_khoan_thu",
+          "loai",
+          "cach_tinh",
+          "don_gia_ap_dung",
+          "bang_gia_snapshot"
+        ],
+        "title": "DotThuItemSnapshotDTO"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2314,6 +3366,140 @@
         ],
         "title": "HoKhauSummaryDTO"
       },
+      "HouseholdDebtLineDTO": {
+        "properties": {
+          "cong_no_id": {
+            "type": "integer",
+            "title": "Cong No Id"
+          },
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "ten_dot": {
+            "type": "string",
+            "title": "Ten Dot"
+          },
+          "dot_trang_thai": {
+            "type": "string",
+            "title": "Dot Trang Thai"
+          },
+          "khoan_thu_id": {
+            "type": "integer",
+            "title": "Khoan Thu Id"
+          },
+          "ten_khoan_thu": {
+            "type": "string",
+            "title": "Ten Khoan Thu"
+          },
+          "so_tien_phai_nop": {
+            "type": "integer",
+            "title": "So Tien Phai Nop"
+          },
+          "so_tien_da_nop": {
+            "type": "integer",
+            "title": "So Tien Da Nop"
+          },
+          "con_lai": {
+            "type": "integer",
+            "title": "Con Lai"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cong_no_id",
+          "dot_thu_id",
+          "ten_dot",
+          "dot_trang_thai",
+          "khoan_thu_id",
+          "ten_khoan_thu",
+          "so_tien_phai_nop",
+          "so_tien_da_nop",
+          "con_lai",
+          "trang_thai"
+        ],
+        "title": "HouseholdDebtLineDTO"
+      },
+      "HouseholdDebtSummaryDTO": {
+        "properties": {
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "ten_chu_ho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ten Chu Ho"
+          },
+          "target_dot_thu_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Dot Thu Id"
+          },
+          "total_remaining": {
+            "type": "integer",
+            "title": "Total Remaining"
+          },
+          "current_debts": {
+            "items": {
+              "$ref": "#/components/schemas/HouseholdDebtLineDTO"
+            },
+            "type": "array",
+            "title": "Current Debts"
+          },
+          "previous_debts": {
+            "items": {
+              "$ref": "#/components/schemas/HouseholdDebtLineDTO"
+            },
+            "type": "array",
+            "title": "Previous Debts"
+          },
+          "voluntary_items": {
+            "items": {
+              "$ref": "#/components/schemas/VoluntaryOptionDTO"
+            },
+            "type": "array",
+            "title": "Voluntary Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "ten_chu_ho",
+          "target_dot_thu_id",
+          "total_remaining",
+          "current_debts",
+          "previous_debts",
+          "voluntary_items"
+        ],
+        "title": "HouseholdDebtSummaryDTO"
+      },
       "ImportResidentsResponse": {
         "properties": {
           "dry_run": {
@@ -2387,6 +3573,76 @@
           "message"
         ],
         "title": "ImportRowErrorDTO"
+      },
+      "KhoanThuDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ten_khoan_thu": {
+            "type": "string",
+            "title": "Ten Khoan Thu"
+          },
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "cach_tinh": {
+            "type": "string",
+            "title": "Cach Tinh"
+          },
+          "loai_dich_vu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loai Dich Vu"
+          },
+          "don_gia_mac_dinh": {
+            "type": "integer",
+            "title": "Don Gia Mac Dinh"
+          },
+          "don_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Don Vi"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/PriceTierDTO"
+            },
+            "type": "array",
+            "title": "Tiers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ten_khoan_thu",
+          "loai",
+          "cach_tinh",
+          "loai_dich_vu",
+          "don_gia_mac_dinh",
+          "don_vi",
+          "is_active",
+          "tiers"
+        ],
+        "title": "KhoanThuDTO"
       },
       "LichSuHoKhauDTO": {
         "properties": {
@@ -2648,6 +3904,318 @@
         ],
         "title": "NhanKhauSummaryDTO"
       },
+      "PhieuThuDetailDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ma_phieu_thu": {
+            "type": "string",
+            "title": "Ma Phieu Thu"
+          },
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "ten_dot": {
+            "type": "string",
+            "title": "Ten Dot"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "ten_chu_ho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ten Chu Ho"
+          },
+          "nguoi_thu_ten": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nguoi Thu Ten"
+          },
+          "tong_tien_nop": {
+            "type": "integer",
+            "title": "Tong Tien Nop"
+          },
+          "hinh_thuc_nop": {
+            "type": "string",
+            "title": "Hinh Thuc Nop"
+          },
+          "ngay_nop": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ngay Nop"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          },
+          "ly_do_huy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ly Do Huy"
+          },
+          "chi_tiet": {
+            "items": {
+              "$ref": "#/components/schemas/PhieuThuLineDTO"
+            },
+            "type": "array",
+            "title": "Chi Tiet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ma_phieu_thu",
+          "dot_thu_id",
+          "ten_dot",
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "ten_chu_ho",
+          "nguoi_thu_ten",
+          "tong_tien_nop",
+          "hinh_thuc_nop",
+          "ngay_nop",
+          "trang_thai",
+          "ly_do_huy",
+          "chi_tiet"
+        ],
+        "title": "PhieuThuDetailDTO"
+      },
+      "PhieuThuLineDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "cong_no_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cong No Id"
+          },
+          "khoan_thu_id": {
+            "type": "integer",
+            "title": "Khoan Thu Id"
+          },
+          "ten_khoan_thu": {
+            "type": "string",
+            "title": "Ten Khoan Thu"
+          },
+          "loai": {
+            "type": "string",
+            "title": "Loai"
+          },
+          "so_tien_phan_bo": {
+            "type": "integer",
+            "title": "So Tien Phan Bo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cong_no_id",
+          "khoan_thu_id",
+          "ten_khoan_thu",
+          "loai",
+          "so_tien_phan_bo"
+        ],
+        "title": "PhieuThuLineDTO"
+      },
+      "PhieuThuListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PhieuThuSummaryDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PhieuThuListResponse"
+      },
+      "PhieuThuSummaryDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ma_phieu_thu": {
+            "type": "string",
+            "title": "Ma Phieu Thu"
+          },
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "ten_dot": {
+            "type": "string",
+            "title": "Ten Dot"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "tong_tien_nop": {
+            "type": "integer",
+            "title": "Tong Tien Nop"
+          },
+          "hinh_thuc_nop": {
+            "type": "string",
+            "title": "Hinh Thuc Nop"
+          },
+          "ngay_nop": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ngay Nop"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          },
+          "ly_do_huy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ly Do Huy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ma_phieu_thu",
+          "dot_thu_id",
+          "ten_dot",
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "tong_tien_nop",
+          "hinh_thuc_nop",
+          "ngay_nop",
+          "trang_thai",
+          "ly_do_huy"
+        ],
+        "title": "PhieuThuSummaryDTO"
+      },
+      "PriceTierDTO": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "doi_tuong": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi Tuong"
+          },
+          "bac_tu": {
+            "type": "integer",
+            "title": "Bac Tu",
+            "default": 0
+          },
+          "bac_den": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bac Den"
+          },
+          "don_gia": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Don Gia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "don_gia"
+        ],
+        "title": "PriceTierDTO"
+      },
       "ResidentDemographicsDTO": {
         "properties": {
           "active_total": {
@@ -2880,6 +4448,73 @@
         },
         "type": "object",
         "title": "UpdateHoKhauRequest"
+      },
+      "UpdateKhoanThuRequest": {
+        "properties": {
+          "ten_khoan_thu": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ten Khoan Thu"
+          },
+          "don_gia_mac_dinh": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Don Gia Mac Dinh"
+          },
+          "don_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Don Vi"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PriceTierDTO"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers"
+          }
+        },
+        "type": "object",
+        "title": "UpdateKhoanThuRequest"
       },
       "UpdateNhanKhauRequest": {
         "properties": {
@@ -3137,6 +4772,55 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VoluntaryContributionRequest": {
+        "properties": {
+          "khoan_thu_id": {
+            "type": "integer",
+            "title": "Khoan Thu Id"
+          },
+          "so_tien": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "So Tien"
+          }
+        },
+        "type": "object",
+        "required": [
+          "khoan_thu_id",
+          "so_tien"
+        ],
+        "title": "VoluntaryContributionRequest"
+      },
+      "VoluntaryOptionDTO": {
+        "properties": {
+          "khoan_thu_id": {
+            "type": "integer",
+            "title": "Khoan Thu Id"
+          },
+          "ten_khoan_thu": {
+            "type": "string",
+            "title": "Ten Khoan Thu"
+          },
+          "don_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Don Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "khoan_thu_id",
+          "ten_khoan_thu",
+          "don_vi"
+        ],
+        "title": "VoluntaryOptionDTO"
       }
     },
     "securitySchemes": {

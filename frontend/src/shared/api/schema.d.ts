@@ -436,6 +436,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/khoan-thu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách khoản thu & bảng giá (UC08)
+         * @description Liệt kê tất cả khoản thu cùng bảng giá bậc thang / loại xe đi kèm.
+         */
+        get: operations["list_khoan_thu_api_v1_khoan_thu_get"];
+        put?: never;
+        /**
+         * Tạo khoản thu mới & bảng giá (UC08)
+         * @description Cấu hình khoản thu bắt buộc/tự nguyện (THEO_M2, THEO_XE, THEO_CHI_SO, CO_DINH, TU_NGUYEN).
+         */
+        post: operations["create_khoan_thu_api_v1_khoan_thu_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/khoan-thu/{khoan_thu_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cập nhật khoản thu / ngừng sử dụng (UC08, BR04)
+         * @description Cập nhật đơn giá hoặc ẩn khoản thu (không xóa vật lý theo BR04).
+         */
+        patch: operations["update_khoan_thu_api_v1_khoan_thu__khoan_thu_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/dot-thu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách đợt thu phí (UC09)
+         * @description Lấy danh sách các đợt thu từ mới nhất đến cũ nhất.
+         */
+        get: operations["list_dot_thu_api_v1_dot_thu_get"];
+        put?: never;
+        /**
+         * Mở đợt thu gộp khoản, chụp snapshot giá & sinh công nợ (UC09, BR03, BR07)
+         * @description Tạo đợt thu gộp khoản, chụp snapshot giá và sinh CONG_NO_HO_KHAU cho khoản bắt buộc.
+         */
+        post: operations["create_dot_thu_api_v1_dot_thu_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dot-thu/{dot_thu_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem chi tiết đợt thu, snapshot giá & công nợ các hộ (UC09)
+         * @description Trả về thông tin đợt thu, snapshot đơn giá áp dụng và danh sách công nợ từng hộ.
+         */
+        get: operations["get_dot_thu_detail_api_v1_dot_thu__dot_thu_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dot-thu/{dot_thu_id}/khoa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Khóa sổ đợt thu (BR04)
+         * @description Chuyển trạng thái đợt thu sang DA_KHOA (ngăn thu thêm hoặc hủy phiếu liên quan).
+         */
+        post: operations["lock_dot_thu_api_v1_dot_thu__dot_thu_id__khoa_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cong-no/ho-khau/{ho_khau_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tra cứu công nợ đợt hiện tại + nợ cũ tích lũy của hộ khẩu (UC10)
+         * @description Tổng hợp nợ bắt buộc của đợt hiện tại, nợ cũ các đợt trước và các khoản tự nguyện.
+         */
+        get: operations["get_household_debts_api_v1_cong_no_ho_khau__ho_khau_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phieu-thu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách phiếu thu đã lập (UC10, UC19)
+         * @description Tra cứu danh sách phiếu thu (kèm trạng thái HIEU_LUC / DA_HUY) phân trang.
+         */
+        get: operations["list_receipts_api_v1_phieu_thu_get"];
+        put?: never;
+        /**
+         * Ghi nhận nộp tiền (đủ hoặc một phần + tự nguyện) có FOR UPDATE & Idempotency (UC10)
+         * @description Lập phiếu thu nhiều lần, khóa hàng công nợ FOR UPDATE, phân bổ nợ cũ trước rồi tới nợ mới.
+         */
+        post: operations["create_receipt_api_v1_phieu_thu_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phieu-thu/{phieu_thu_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem chi tiết phiếu thu để hiển thị và in (UC10)
+         * @description Trả về đầy đủ thông tin phiếu thu và phân bổ chi tiết phục vụ in HTML @media print.
+         */
+        get: operations["get_receipt_detail_api_v1_phieu_thu__phieu_thu_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phieu-thu/{phieu_thu_id}/huy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hủy phiếu thu lập sai kèm lý do & hoàn trả công nợ (UC19, BR04)
+         * @description Chuyển phiếu thu sang DA_HUY (không xóa vật lý), hoàn trả số đã nộp về CONG_NO_HO_KHAU.
+         */
+        post: operations["cancel_receipt_api_v1_phieu_thu__phieu_thu_id__huy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -514,6 +706,11 @@ export interface components {
             /** Trang Thai */
             trang_thai: string;
         };
+        /** CancelPhieuThuRequest */
+        CancelPhieuThuRequest: {
+            /** Ly Do Huy */
+            ly_do_huy: string;
+        };
         /** CasbinPolicyDTO */
         CasbinPolicyDTO: {
             /** Sub */
@@ -562,6 +759,25 @@ export interface components {
             /** Dien Tich M2 */
             dien_tich_m2: number | string;
         };
+        /** CreateDotThuRequest */
+        CreateDotThuRequest: {
+            /** Ten Dot */
+            ten_dot: string;
+            /** Ky Thang */
+            ky_thang?: string | null;
+            /**
+             * Ngay Bat Dau
+             * Format: date
+             */
+            ngay_bat_dau: string;
+            /**
+             * Han Nop
+             * Format: date
+             */
+            han_nop: string;
+            /** Khoan Thu Ids */
+            khoan_thu_ids: number[];
+        };
         /** CreateHoKhauRequest */
         CreateHoKhauRequest: {
             /** Can Ho Id */
@@ -574,6 +790,26 @@ export interface components {
             /** Ghi Chu */
             ghi_chu?: string | null;
             chu_ho: components["schemas"]["ChuHoCreateInput"];
+        };
+        /** CreateKhoanThuRequest */
+        CreateKhoanThuRequest: {
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** Loai */
+            loai: string;
+            /** Cach Tinh */
+            cach_tinh: string;
+            /** Loai Dich Vu */
+            loai_dich_vu?: string | null;
+            /**
+             * Don Gia Mac Dinh
+             * @default 0
+             */
+            don_gia_mac_dinh: number;
+            /** Don Vi */
+            don_vi?: string | null;
+            /** Tiers */
+            tiers?: components["schemas"]["PriceTierDTO"][];
         };
         /** CreateNhanKhauRequest */
         CreateNhanKhauRequest: {
@@ -602,6 +838,24 @@ export interface components {
              * @default THUONG_TRU
              */
             trang_thai: string;
+        };
+        /** CreatePhieuThuRequest */
+        CreatePhieuThuRequest: {
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /**
+             * So Tien Nop Bat Buoc
+             * @default 0
+             */
+            so_tien_nop_bat_buoc: number;
+            /** Hinh Thuc Nop */
+            hinh_thuc_nop: string;
+            /** Voluntary Items */
+            voluntary_items?: components["schemas"]["VoluntaryContributionRequest"][];
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** CreateTamTruTamVangRequest */
         CreateTamTruTamVangRequest: {
@@ -647,6 +901,83 @@ export interface components {
             ho_ten: string;
             /** Vai Tro */
             vai_tro: string;
+        };
+        /** DotThuCongNoRowDTO */
+        DotThuCongNoRowDTO: {
+            /** Cong No Id */
+            cong_no_id: number;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Khoan Thu Id */
+            khoan_thu_id: number;
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** So Tien Phai Nop */
+            so_tien_phai_nop: number;
+            /** So Tien Da Nop */
+            so_tien_da_nop: number;
+            /** Con Lai */
+            con_lai: number;
+            /** Trang Thai */
+            trang_thai: string;
+        };
+        /** DotThuCreateResponse */
+        DotThuCreateResponse: {
+            dot_thu: components["schemas"]["DotThuDTO"];
+            /** Created Debts */
+            created_debts: number;
+        };
+        /** DotThuDTO */
+        DotThuDTO: {
+            /** Id */
+            id: number;
+            /** Ten Dot */
+            ten_dot: string;
+            /** Ky Thang */
+            ky_thang: string | null;
+            /**
+             * Ngay Bat Dau
+             * Format: date
+             */
+            ngay_bat_dau: string;
+            /**
+             * Han Nop
+             * Format: date
+             */
+            han_nop: string;
+            /** Trang Thai */
+            trang_thai: string;
+        };
+        /** DotThuDetailDTO */
+        DotThuDetailDTO: {
+            dot_thu: components["schemas"]["DotThuDTO"];
+            /** Items */
+            items: components["schemas"]["DotThuItemSnapshotDTO"][];
+            /** Debts */
+            debts: components["schemas"]["DotThuCongNoRowDTO"][];
+        };
+        /** DotThuItemSnapshotDTO */
+        DotThuItemSnapshotDTO: {
+            /** Khoan Thu Id */
+            khoan_thu_id: number;
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** Loai */
+            loai: string;
+            /** Cach Tinh */
+            cach_tinh: string;
+            /** Don Gia Ap Dung */
+            don_gia_ap_dung: number;
+            /** Bang Gia Snapshot */
+            bang_gia_snapshot: {
+                [key: string]: unknown;
+            }[] | {
+                [key: string]: unknown;
+            } | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -713,6 +1044,50 @@ export interface components {
             /** Ghi Chu */
             ghi_chu: string | null;
         };
+        /** HouseholdDebtLineDTO */
+        HouseholdDebtLineDTO: {
+            /** Cong No Id */
+            cong_no_id: number;
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Ten Dot */
+            ten_dot: string;
+            /** Dot Trang Thai */
+            dot_trang_thai: string;
+            /** Khoan Thu Id */
+            khoan_thu_id: number;
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** So Tien Phai Nop */
+            so_tien_phai_nop: number;
+            /** So Tien Da Nop */
+            so_tien_da_nop: number;
+            /** Con Lai */
+            con_lai: number;
+            /** Trang Thai */
+            trang_thai: string;
+        };
+        /** HouseholdDebtSummaryDTO */
+        HouseholdDebtSummaryDTO: {
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Ten Chu Ho */
+            ten_chu_ho: string | null;
+            /** Target Dot Thu Id */
+            target_dot_thu_id: number | null;
+            /** Total Remaining */
+            total_remaining: number;
+            /** Current Debts */
+            current_debts: components["schemas"]["HouseholdDebtLineDTO"][];
+            /** Previous Debts */
+            previous_debts: components["schemas"]["HouseholdDebtLineDTO"][];
+            /** Voluntary Items */
+            voluntary_items: components["schemas"]["VoluntaryOptionDTO"][];
+        };
         /** ImportResidentsResponse */
         ImportResidentsResponse: {
             /** Dry Run */
@@ -740,6 +1115,27 @@ export interface components {
             field: string;
             /** Message */
             message: string;
+        };
+        /** KhoanThuDTO */
+        KhoanThuDTO: {
+            /** Id */
+            id: number;
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** Loai */
+            loai: string;
+            /** Cach Tinh */
+            cach_tinh: string;
+            /** Loai Dich Vu */
+            loai_dich_vu: string | null;
+            /** Don Gia Mac Dinh */
+            don_gia_mac_dinh: number;
+            /** Don Vi */
+            don_vi: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Tiers */
+            tiers: components["schemas"]["PriceTierDTO"][];
         };
         /** LichSuHoKhauDTO */
         LichSuHoKhauDTO: {
@@ -836,6 +1232,114 @@ export interface components {
             /** Is Chu Ho */
             is_chu_ho: boolean;
         };
+        /** PhieuThuDetailDTO */
+        PhieuThuDetailDTO: {
+            /** Id */
+            id: number;
+            /** Ma Phieu Thu */
+            ma_phieu_thu: string;
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Ten Dot */
+            ten_dot: string;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Ten Chu Ho */
+            ten_chu_ho: string | null;
+            /** Nguoi Thu Ten */
+            nguoi_thu_ten: string | null;
+            /** Tong Tien Nop */
+            tong_tien_nop: number;
+            /** Hinh Thuc Nop */
+            hinh_thuc_nop: string;
+            /**
+             * Ngay Nop
+             * Format: date-time
+             */
+            ngay_nop: string;
+            /** Trang Thai */
+            trang_thai: string;
+            /** Ly Do Huy */
+            ly_do_huy: string | null;
+            /** Chi Tiet */
+            chi_tiet: components["schemas"]["PhieuThuLineDTO"][];
+        };
+        /** PhieuThuLineDTO */
+        PhieuThuLineDTO: {
+            /** Id */
+            id: number;
+            /** Cong No Id */
+            cong_no_id: number | null;
+            /** Khoan Thu Id */
+            khoan_thu_id: number;
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** Loai */
+            loai: string;
+            /** So Tien Phan Bo */
+            so_tien_phan_bo: number;
+        };
+        /** PhieuThuListResponse */
+        PhieuThuListResponse: {
+            /** Items */
+            items: components["schemas"]["PhieuThuSummaryDTO"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** PhieuThuSummaryDTO */
+        PhieuThuSummaryDTO: {
+            /** Id */
+            id: number;
+            /** Ma Phieu Thu */
+            ma_phieu_thu: string;
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Ten Dot */
+            ten_dot: string;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Tong Tien Nop */
+            tong_tien_nop: number;
+            /** Hinh Thuc Nop */
+            hinh_thuc_nop: string;
+            /**
+             * Ngay Nop
+             * Format: date-time
+             */
+            ngay_nop: string;
+            /** Trang Thai */
+            trang_thai: string;
+            /** Ly Do Huy */
+            ly_do_huy: string | null;
+        };
+        /** PriceTierDTO */
+        PriceTierDTO: {
+            /** Id */
+            id?: number | null;
+            /** Doi Tuong */
+            doi_tuong?: string | null;
+            /**
+             * Bac Tu
+             * @default 0
+             */
+            bac_tu: number;
+            /** Bac Den */
+            bac_den?: number | null;
+            /** Don Gia */
+            don_gia: number;
+        };
         /** ResidentDemographicsDTO */
         ResidentDemographicsDTO: {
             /** Active Total */
@@ -926,6 +1430,19 @@ export interface components {
             /** Ghi Chu */
             ghi_chu?: string | null;
         };
+        /** UpdateKhoanThuRequest */
+        UpdateKhoanThuRequest: {
+            /** Ten Khoan Thu */
+            ten_khoan_thu?: string | null;
+            /** Don Gia Mac Dinh */
+            don_gia_mac_dinh?: number | null;
+            /** Don Vi */
+            don_vi?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Tiers */
+            tiers?: components["schemas"]["PriceTierDTO"][] | null;
+        };
         /** UpdateNhanKhauRequest */
         UpdateNhanKhauRequest: {
             /** Ho Ten */
@@ -996,6 +1513,22 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VoluntaryContributionRequest */
+        VoluntaryContributionRequest: {
+            /** Khoan Thu Id */
+            khoan_thu_id: number;
+            /** So Tien */
+            so_tien: number;
+        };
+        /** VoluntaryOptionDTO */
+        VoluntaryOptionDTO: {
+            /** Khoan Thu Id */
+            khoan_thu_id: number;
+            /** Ten Khoan Thu */
+            ten_khoan_thu: string;
+            /** Don Vi */
+            don_vi: string | null;
         };
     };
     responses: never;
@@ -1887,6 +2420,391 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResidentDemographicsDTO"];
+                };
+            };
+        };
+    };
+    list_khoan_thu_api_v1_khoan_thu_get: {
+        parameters: {
+            query?: {
+                is_active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KhoanThuDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_khoan_thu_api_v1_khoan_thu_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateKhoanThuRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KhoanThuDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_khoan_thu_api_v1_khoan_thu__khoan_thu_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                khoan_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateKhoanThuRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KhoanThuDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dot_thu_api_v1_dot_thu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DotThuDTO"][];
+                };
+            };
+        };
+    };
+    create_dot_thu_api_v1_dot_thu_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDotThuRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DotThuCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dot_thu_detail_api_v1_dot_thu__dot_thu_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dot_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DotThuDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lock_dot_thu_api_v1_dot_thu__dot_thu_id__khoa_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dot_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DotThuDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_household_debts_api_v1_cong_no_ho_khau__ho_khau_id__get: {
+        parameters: {
+            query?: {
+                dot_thu_id?: number | null;
+            };
+            header?: never;
+            path: {
+                ho_khau_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDebtSummaryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_receipts_api_v1_phieu_thu_get: {
+        parameters: {
+            query?: {
+                ho_khau_id?: number | null;
+                dot_thu_id?: number | null;
+                trang_thai?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhieuThuListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_receipt_api_v1_phieu_thu_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePhieuThuRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhieuThuDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_receipt_detail_api_v1_phieu_thu__phieu_thu_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                phieu_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhieuThuDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_receipt_api_v1_phieu_thu__phieu_thu_id__huy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                phieu_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPhieuThuRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
