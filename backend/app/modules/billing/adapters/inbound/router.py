@@ -20,6 +20,7 @@ from app.modules.identity.adapters.inbound.dependencies import (
     get_container,
     require_permission,
 )
+from app.shared.adapters.persistence.system_settings import get_effective_settings
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 from app.shared.domain.upload_guard import read_validated_xlsx
 
@@ -833,10 +834,26 @@ def upsert_meter_reading(
     "/chi-so/template",
     summary="Tải file Excel mẫu nhập chỉ số Điện / Nước / Internet (UC12)",
 )
-def download_meter_template(_: AuthenticatedUser = Depends(require_permission)) -> Response:
+def download_meter_template(
+    request: Request,
+    include_samples: bool | None = Query(default=None),
+    _: AuthenticatedUser = Depends(require_permission),
+) -> Response:
     """Tải tệp Excel mẫu để BQL điền chỉ số điện/nước/Internet theo tháng."""
+    c = get_container(request)
+    with c.session_factory() as s:
+        runtime = get_effective_settings(s, c.settings)
+    with_samples = (
+        include_samples
+        if include_samples is not None
+        else runtime.get("include_template_samples", "true").lower() == "true"
+    )
     return Response(
-        content=build_meter_template_bytes(),
+        content=build_meter_template_bytes(
+            include_samples=with_samples,
+            sample_apartment_code=runtime.get("sample_apartment_code", "A-1205"),
+            sample_period_hint=runtime.get("sample_period_hint", "2026-11"),
+        ),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="Mau_ChiSo_DienNuocInternet.xlsx"'},
     )

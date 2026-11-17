@@ -271,12 +271,19 @@ def _add_instructions_sheet(wb: Workbook, lines: list[tuple[str, str]]) -> None:
         guide.cell(row=idx, column=2, value=desc)
 
 
-def build_migration_template_bytes(kind: str) -> bytes:
-    """Generate one of the 3 standardized Data Migration Excel workbooks with validation rules."""
+def build_migration_template_bytes(
+    kind: str,
+    *,
+    include_samples: bool = True,
+    sample_apartment_code: str | None = None,
+) -> bytes:
+    """Generate one of the 3 standardized Excel workbooks with validation rules."""
     wb = Workbook()
     ws = wb.active
     assert ws is not None
     ws.title = "Du_lieu"
+    res_apt_sample = (sample_apartment_code or "").strip() or "B-0501"
+    apt_sample = (sample_apartment_code or "").strip() or "A-1205"
 
     if kind == "residence":
         _style_sheet(
@@ -298,7 +305,7 @@ def build_migration_template_bytes(kind: str) -> bytes:
         )
         sample_rows = [
             [
-                "B-0501",
+                res_apt_sample,
                 5,
                 76.5,
                 "15/01/2026",
@@ -311,7 +318,7 @@ def build_migration_template_bytes(kind: str) -> bytes:
                 "THUONG_TRU",
             ],
             [
-                "B-0501",
+                res_apt_sample,
                 5,
                 76.5,
                 "15/01/2026",
@@ -324,7 +331,7 @@ def build_migration_template_bytes(kind: str) -> bytes:
                 "THUONG_TRU",
             ],
             [
-                "B-0501",
+                res_apt_sample,
                 5,
                 76.5,
                 "15/01/2026",
@@ -337,11 +344,12 @@ def build_migration_template_bytes(kind: str) -> bytes:
                 "THUONG_TRU",
             ],
         ]
-        for r_idx, row_vals in enumerate(sample_rows, start=2):
-            for c_idx, val in enumerate(row_vals, start=1):
-                cell = ws.cell(row=r_idx, column=c_idx, value=val)
-                if RESIDENCE_IMPORT_HEADERS[c_idx - 1] == "so_cccd":
-                    cell.number_format = "@"
+        if include_samples:
+            for r_idx, row_vals in enumerate(sample_rows, start=2):
+                for c_idx, val in enumerate(row_vals, start=1):
+                    cell = ws.cell(row=r_idx, column=c_idx, value=val)
+                    if RESIDENCE_IMPORT_HEADERS[c_idx - 1] == "so_cccd":
+                        cell.number_format = "@"
 
         for r_idx in range(2, 502):
             ws.cell(row=r_idx, column=8).number_format = "@"
@@ -399,8 +407,9 @@ def build_migration_template_bytes(kind: str) -> bytes:
             VEHICLE_TEMPLATE_HEADERS,
             {"ma_can_ho": 16, "loai_xe": 14, "bien_so": 18, "ngay_bat_dau": 16, "ghi_chu": 32},
         )
-        ws.append(["A-1205", "XE_MAY", "29E2-123.45", "01/02/2026", "Xe chính chủ"])
-        ws.append(["A-1205", "O_TO", "30H-888.99", "01/02/2026", "Hầm B1"])
+        if include_samples:
+            ws.append([apt_sample, "XE_MAY", "29E2-123.45", "01/02/2026", "Xe chính chủ"])
+            ws.append([apt_sample, "O_TO", "30H-888.99", "01/02/2026", "Hầm B1"])
         dv_type = DataValidation(type="list", formula1='"XE_MAY,O_TO,XE_DIEN"', allow_blank=False)
         ws.add_data_validation(dv_type)
         dv_type.add("B2:B501")
@@ -429,16 +438,17 @@ def build_migration_template_bytes(kind: str) -> bytes:
                 "dien_giai": 36,
             },
         )
-        ws.append(
-            [
-                "A-1205",
-                "HK-A-1205",
-                "Trần Quốc Bảo",
-                450000,
-                "31/12/2025",
-                "Công nợ tồn đầu kỳ trước Go-live",
-            ]
-        )
+        if include_samples:
+            ws.append(
+                [
+                    apt_sample,
+                    f"HK-{apt_sample}",
+                    "Trần Quốc Bảo",
+                    450000,
+                    "31/12/2025",
+                    "Công nợ tồn đầu kỳ",
+                ]
+            )
         dv_amt = DataValidation(
             type="decimal", operator="greaterThanOrEqual", formula1="0", allow_blank=False
         )

@@ -28,6 +28,7 @@ import dayjs from "dayjs";
 import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
+import { useSystemConfig } from "../../shared/api/systemConfig";
 import {
   SERVICE_TYPE_LABELS,
   downloadAuthenticatedBlob,
@@ -74,6 +75,7 @@ const VEHICLE_LABELS: Record<string, string> = {
 
 export function VehiclesAndMetersTab() {
   const qc = useQueryClient();
+  const sysCfg = useSystemConfig();
   const [vehQ, setVehQ] = useState("");
   const [vehModalOpen, setVehModalOpen] = useState(false);
   const [vehForm] = Form.useForm();
@@ -303,7 +305,7 @@ export function VehiclesAndMetersTab() {
       </Space>
 
       <Input.Search
-        placeholder="Lọc kỳ tháng (VD: 2026-11)..."
+        placeholder={`Lọc kỳ tháng (VD: ${sysCfg.sample_period_hint})...`}
         allowClear
         onSearch={setMeterKy}
         style={{ maxWidth: 260, marginBottom: 12 }}
@@ -364,7 +366,7 @@ export function VehiclesAndMetersTab() {
             />
           </Form.Item>
           <Form.Item label="Biển số" name="bien_so" rules={[{ required: true, min: 4 }]}>
-            <Input placeholder="29E2-123.45" />
+            <Input placeholder={sysCfg.sample_vehicle_hint} />
           </Form.Item>
           <Form.Item label="Ngày bắt đầu gửi" name="ngay_bat_dau" rules={[{ required: true }]}>
             <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} />
@@ -403,7 +405,7 @@ export function VehiclesAndMetersTab() {
           </Form.Item>
           <Space style={{ width: "100%" }} size={12}>
             <Form.Item label="Kỳ tháng" name="ky_thang" rules={[{ required: true }]}>
-              <Input placeholder="VD: 2026-11" />
+              <Input placeholder={`VD: ${sysCfg.sample_period_hint}`} />
             </Form.Item>
             <Form.Item label="Dịch vụ" name="loai_dich_vu" rules={[{ required: true }]}>
               <Select

@@ -1,6 +1,6 @@
 {
   "uid": "bluemoon-ops",
-  "title": "BlueMoon-FMS Operations & LGTM (UC17)",
+  "title": "BlueMoon-FMS Operations & LGTM",
   "tags": ["bluemoon", "fastapi", "postgres"],
   "timezone": "Asia/Ho_Chi_Minh",
   "schemaVersion": 39,

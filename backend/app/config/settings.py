@@ -10,7 +10,16 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_name: str = "BlueMoon-FMS"
+    app_subtitle: str = "Hệ thống Quản lý Thu phí & Dân cư"
+    building_name: str = "Chung cư BlueMoon"
+    management_board_name: str = "Ban Quản trị Tòa nhà Chung cư BlueMoon"
+    report_filename_prefix: str = "BlueMoon"
+    reminder_subject_prefix: str = "[BlueMoon-FMS]"
+    grafana_url: str = "/grafana/"
     tz: str = "Asia/Ho_Chi_Minh"
+
+    initial_admin_email: str = "admin@bluemoon-fms.local"
+    initial_admin_password: str | None = None
 
     postgres_host: str = "db"
     postgres_port: int = 5432

@@ -22,6 +22,7 @@ from app.modules.residence.domain.excel_migration import (
     TEMPLATE_FILENAMES,
     build_migration_template_bytes,
 )
+from app.shared.adapters.persistence.system_settings import get_effective_settings
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 from app.shared.domain.upload_guard import read_validated_xlsx
 
@@ -593,11 +594,25 @@ def create_resident(
     summary="Tải file Excel mẫu chuẩn hóa Data Migration (UC20)",
 )
 def download_migration_template(
+    request: Request,
     kind: str = Query(default="residence"),
+    include_samples: bool | None = Query(default=None),
     _: AuthenticatedUser = Depends(require_permission),
 ) -> Response:
     """Xuất bộ 3 tệp Excel mẫu chuẩn (residence, vehicle, opening_debt) có sẵn DataValidation."""
-    content = build_migration_template_bytes(kind)
+    c = get_container(request)
+    with c.session_factory() as s:
+        runtime = get_effective_settings(s, c.settings)
+    with_samples = (
+        include_samples
+        if include_samples is not None
+        else runtime.get("include_template_samples", "true").lower() == "true"
+    )
+    content = build_migration_template_bytes(
+        kind,
+        include_samples=with_samples,
+        sample_apartment_code=runtime.get("sample_apartment_code", "A-1205"),
+    )
     filename = TEMPLATE_FILENAMES.get(kind, "template.xlsx")
     return Response(
         content=content,

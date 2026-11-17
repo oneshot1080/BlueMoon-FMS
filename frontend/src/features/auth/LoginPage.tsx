@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 
 import { apiClient } from "../../app/apiClient";
 import { type AuthUser, useAuth } from "../../app/authContext";
+import { useSystemConfig } from "../../shared/api/systemConfig";
 import "./LoginPage.css";
 
 interface LoginFormValues {
@@ -16,6 +17,7 @@ interface LoginFormValues {
 export function LoginPage() {
   const navigate = useNavigate();
   const { setSession } = useAuth();
+  const sysCfg = useSystemConfig();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -52,10 +54,10 @@ export function LoginPage() {
     >
       <Card className="bm-login-card">
         <Typography.Title level={3} className="bm-login-title">
-          Chung cư BlueMoon
+          {sysCfg.building_name}
         </Typography.Title>
         <Typography.Paragraph type="secondary" style={{ textAlign: "center", marginBottom: 20 }}>
-          Hệ thống Quản lý Thu phí &amp; Dân cư
+          {sysCfg.app_subtitle}
         </Typography.Paragraph>
         {errorMsg && (
           <Alert type="error" message={errorMsg} showIcon style={{ marginBottom: 16 }} />
@@ -68,7 +70,7 @@ export function LoginPage() {
           >
             <Input
               prefix={<UserOutlined />}
-              placeholder="email@bluemoon-fms.local"
+              placeholder={sysCfg.login_email_placeholder}
             />
           </Form.Item>
           <Form.Item

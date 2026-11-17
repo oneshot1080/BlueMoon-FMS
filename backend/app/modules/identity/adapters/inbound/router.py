@@ -16,6 +16,13 @@ from app.modules.identity.adapters.outbound.pg_repos import (
     PostgresUserRepository,
 )
 from app.modules.identity.application.use_cases import IdentityUseCases
+from app.shared.adapters.persistence.system_settings import (
+    EDITABLE_SETTING_KEYS,
+    PUBLIC_SETTING_KEYS,
+    SETTING_DESCRIPTIONS,
+    get_effective_settings,
+    update_system_settings,
+)
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 
 router = APIRouter(prefix="/api/v1", tags=["Xác thực & Quản trị"])
@@ -62,6 +69,27 @@ class CasbinPolicyDTO(BaseModel):
     sub: str
     obj: str
     act: str
+
+
+class PublicSystemConfigDTO(BaseModel):
+    building_name: str
+    app_subtitle: str
+    management_board_name: str
+    login_email_placeholder: str
+    sample_apartment_code: str
+    sample_period_hint: str
+    sample_fee_hint: str
+    sample_vehicle_hint: str
+
+
+class SystemSettingItemDTO(BaseModel):
+    key: str
+    value: str
+    description: str | None = None
+
+
+class UpdateSystemSettingsRequest(BaseModel):
+    settings: dict[str, str]
 
 
 def _build_use_cases(request: Request) -> IdentityUseCases:
@@ -269,3 +297,73 @@ def delete_casbin_policy(
         client_ip=get_client_ip(request),
     )
     return {"removed": removed}
+
+
+@router.get(
+    "/system/config",
+    response_model=PublicSystemConfigDTO,
+    summary="Cấu hình hiển thị & gợi ý nhập liệu công khai",
+)
+def get_public_system_config(request: Request) -> PublicSystemConfigDTO:
+    """Trả về thông tin tên tòa nhà, phụ đề, ban quản trị và gợi ý placeholder cho UI."""
+    c = get_container(request)
+    with c.session_factory() as s:
+        effective = get_effective_settings(s, c.settings)
+    return PublicSystemConfigDTO(**{k: effective[k] for k in PUBLIC_SETTING_KEYS})
+
+
+@router.get(
+    "/admin/settings",
+    response_model=list[SystemSettingItemDTO],
+    summary="Danh sách toàn bộ cấu hình hệ thống có thể chỉnh sửa",
+)
+def list_admin_settings(
+    request: Request,
+    _: AuthenticatedUser = Depends(require_permission),
+) -> list[SystemSettingItemDTO]:
+    """Lấy toàn bộ cấu hình vận hành, thương hiệu và mẫu nhập liệu cho Quản trị viên."""
+    c = get_container(request)
+    with c.session_factory() as s:
+        effective = get_effective_settings(s, c.settings)
+    return [
+        SystemSettingItemDTO(
+            key=k,
+            value=effective[k],
+            description=SETTING_DESCRIPTIONS.get(k),
+        )
+        for k in sorted(EDITABLE_SETTING_KEYS)
+    ]
+
+
+@router.patch(
+    "/admin/settings",
+    response_model=list[SystemSettingItemDTO],
+    summary="Cập nhật cấu hình hệ thống",
+)
+def patch_admin_settings(
+    payload: UpdateSystemSettingsRequest,
+    request: Request,
+    current_user: AuthenticatedUser = Depends(require_permission),
+) -> list[SystemSettingItemDTO]:
+    """Lưu thay đổi cấu hình vào bảng CAU_HINH_HE_THONG và ghi nhật ký kiểm toán."""
+    c = get_container(request)
+    uow = SQLAlchemyUnitOfWork(c.session_factory)
+    with uow:
+        assert uow.session is not None
+        updated = update_system_settings(uow.session, cfg=c.settings, updates=payload.settings)
+        PostgresAuditAdapter(uow).record(
+            tai_khoan_id=current_user.id,
+            hanh_dong="UPDATE",
+            doi_tuong="CAU_HINH_HE_THONG",
+            du_lieu_thay_doi={"keys": sorted(payload.settings.keys())},
+            dia_chi_ip=get_client_ip(request),
+        )
+        uow.commit()
+    return [
+        SystemSettingItemDTO(
+            key=k,
+            value=updated[k],
+            description=SETTING_DESCRIPTIONS.get(k),
+        )
+        for k in sorted(EDITABLE_SETTING_KEYS)
+    ]

@@ -1,7 +1,8 @@
-import { DeleteOutlined, LineChartOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, LineChartOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
+  Divider,
   Form,
   Input,
   Modal,
@@ -16,7 +17,7 @@ import {
   message,
 } from "antd";
 import axios from "axios";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
 import { type AuthUser } from "../../app/authContext";
@@ -44,6 +45,12 @@ interface AuditLogItem {
   thoi_diem: string;
 }
 
+interface SystemSettingItem {
+  key: string;
+  value: string;
+  description: string | null;
+}
+
 function getErrMsg(err: unknown, fallback: string): string {
   return axios.isAxiosError(err) && err.response?.data?.detail
     ? String(err.response.data.detail)
@@ -56,6 +63,7 @@ export function AdminPage() {
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [userForm] = Form.useForm();
   const [policyForm] = Form.useForm();
+  const [settingsForm] = Form.useForm();
 
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
@@ -72,6 +80,21 @@ export function AdminPage() {
     queryFn: async () =>
       (await apiClient.get<{ items: AuditLogItem[]; total: number }>("/admin/audit-logs")).data,
   });
+
+  const settingsQuery = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: async () => (await apiClient.get<SystemSettingItem[]>("/admin/settings")).data,
+  });
+
+  useEffect(() => {
+    if (!settingsQuery.data) return;
+    const mapped: Record<string, unknown> = {};
+    for (const item of settingsQuery.data) {
+      mapped[item.key] =
+        item.key === "include_template_samples" ? item.value === "true" : item.value;
+    }
+    settingsForm.setFieldsValue(mapped);
+  }, [settingsQuery.data, settingsForm]);
 
   const createUserMut = useMutation({
     mutationFn: (vals: { email: string; password: string; ho_ten: string; vai_tro: string }) =>
@@ -116,13 +139,36 @@ export function AdminPage() {
     onError: (e) => message.error(getErrMsg(e, "Không thể xóa quy tắc phân quyền.")),
   });
 
+  const saveSettingsMut = useMutation({
+    mutationFn: (vals: Record<string, unknown>) => {
+      const payload: Record<string, string> = {};
+      for (const [k, v] of Object.entries(vals)) {
+        if (typeof v === "boolean") {
+          payload[k] = v ? "true" : "false";
+        } else if (v !== undefined && v !== null) {
+          payload[k] = String(v);
+        }
+      }
+      return apiClient.patch("/admin/settings", { settings: payload });
+    },
+    onSuccess: () => {
+      message.success("Đã lưu cấu hình hệ thống.");
+      void qc.invalidateQueries({ queryKey: ["admin-settings"] });
+      void qc.invalidateQueries({ queryKey: ["system-config"] });
+    },
+    onError: (e) => message.error(getErrMsg(e, "Không thể lưu cấu hình hệ thống.")),
+  });
+
+  const grafanaHref =
+    settingsQuery.data?.find((item) => item.key === "grafana_url")?.value ?? "/grafana/";
+
   return (
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
         <Typography.Title level={1} className="bm-page-title" style={{ margin: 0 }}>
           Quản trị Hệ thống &amp; Phân quyền
         </Typography.Title>
-        <Button icon={<LineChartOutlined />} href="/grafana/" target="_blank">
+        <Button icon={<LineChartOutlined />} href={grafanaHref} target="_blank">
           Bảng điều khiển hệ thống
         </Button>
       </Space>
@@ -260,6 +306,90 @@ export function AdminPage() {
                   },
                 ]}
               />
+            ),
+          },
+          {
+            key: "settings",
+            label: "Cài đặt hệ thống",
+            children: (
+              <Form
+                form={settingsForm}
+                layout="vertical"
+                style={{ maxWidth: 760 }}
+                onFinish={(v) => saveSettingsMut.mutate(v)}
+              >
+                <Divider orientation="left">Thông tin tòa nhà &amp; Báo cáo</Divider>
+                <Form.Item label="Tên tòa nhà / chung cư" name="building_name" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+                <Form.Item label="Phụ đề hệ thống" name="app_subtitle" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+                <Form.Item label="Tên Ban Quản trị (in phiếu thu & email)" name="management_board_name" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+                <Space style={{ width: "100%" }} size={16}>
+                  <Form.Item label="Tiền tố tên tệp báo cáo" name="report_filename_prefix" rules={[{ required: true }]}>
+                    <Input style={{ width: 220 }} />
+                  </Form.Item>
+                  <Form.Item label="Tiền tố tiêu đề email nhắc nợ" name="reminder_subject_prefix" rules={[{ required: true }]}>
+                    <Input style={{ width: 260 }} />
+                  </Form.Item>
+                </Space>
+
+                <Divider orientation="left">Email nhắc nợ &amp; Vận hành</Divider>
+                <Space wrap style={{ width: "100%" }} size={16}>
+                  <Form.Item label="Máy chủ SMTP" name="smtp_host" rules={[{ required: true }]}>
+                    <Input style={{ width: 240 }} />
+                  </Form.Item>
+                  <Form.Item label="Cổng SMTP" name="smtp_port" rules={[{ required: true }]}>
+                    <Input style={{ width: 100 }} />
+                  </Form.Item>
+                  <Form.Item label="Email người gửi" name="smtp_from_email" rules={[{ required: true, type: "email" }]}>
+                    <Input style={{ width: 240 }} />
+                  </Form.Item>
+                  <Form.Item label="Giới hạn email / ngày" name="smtp_daily_quota" rules={[{ required: true }]}>
+                    <Input style={{ width: 140 }} />
+                  </Form.Item>
+                </Space>
+                <Form.Item label="Đường dẫn bảng điều khiển giám sát" name="grafana_url" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+
+                <Divider orientation="left">Gợi ý nhập liệu &amp; Mẫu Excel</Divider>
+                <Space wrap style={{ width: "100%" }} size={16}>
+                  <Form.Item label="Gợi ý Email đăng nhập" name="login_email_placeholder" rules={[{ required: true }]}>
+                    <Input style={{ width: 220 }} />
+                  </Form.Item>
+                  <Form.Item label="Mã căn hộ mẫu" name="sample_apartment_code" rules={[{ required: true }]}>
+                    <Input style={{ width: 140 }} />
+                  </Form.Item>
+                  <Form.Item label="Kỳ tháng mẫu" name="sample_period_hint" rules={[{ required: true }]}>
+                    <Input style={{ width: 140 }} />
+                  </Form.Item>
+                  <Form.Item label="Biển số xe mẫu" name="sample_vehicle_hint" rules={[{ required: true }]}>
+                    <Input style={{ width: 160 }} />
+                  </Form.Item>
+                </Space>
+                <Form.Item label="Tên khoản thu mẫu" name="sample_fee_hint" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+                <Form.Item
+                  label="Kèm dòng dữ liệu ví dụ khi tải tệp Excel mẫu"
+                  name="include_template_samples"
+                  valuePropName="checked"
+                >
+                  <Switch />
+                </Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  icon={<SaveOutlined />}
+                  loading={saveSettingsMut.isPending}
+                >
+                  Lưu cấu hình hệ thống
+                </Button>
+              </Form>
             ),
           },
         ]}

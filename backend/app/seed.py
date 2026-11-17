@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.config.settings import Settings
 from app.modules.identity.adapters.outbound.models import CasbinRuleORM, TaiKhoanORM
 from app.shared.adapters.persistence.database import create_db_session_factory
+from app.shared.adapters.persistence.system_settings import seed_default_system_settings
 from app.shared.adapters.secrets.docker_secret import DockerSecretProvider
 
 DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
@@ -65,15 +66,39 @@ DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
 ]
 
 
-def seed_session(session: Session) -> None:
+def _resolve_initial_admin_password(
+    cfg: Settings, secrets: DockerSecretProvider | None = None
+) -> str:
+    if cfg.initial_admin_password:
+        return cfg.initial_admin_password
+    if secrets is not None:
+        try:
+            return secrets.get_secret("initial_admin_password")
+        except RuntimeError:
+            pass
+    if cfg.app_env.lower() == "production":
+        raise RuntimeError(
+            "Production requires INITIAL_ADMIN_PASSWORD or /run/secrets/initial_admin_password."
+        )
+    return "BlueMoon@Admin2026!"
+
+
+def seed_session(
+    session: Session,
+    *,
+    cfg: Settings | None = None,
+    initial_admin_password: str | None = None,
+) -> None:
+    resolved_cfg = cfg or Settings()
     ph = PasswordHasher()
-    admin_email = "admin@bluemoon-fms.local"
+    admin_email = resolved_cfg.initial_admin_email.strip().lower()
     admin = session.scalar(select(TaiKhoanORM).where(TaiKhoanORM.email == admin_email))
     if admin is None:
+        raw_password = initial_admin_password or _resolve_initial_admin_password(resolved_cfg)
         admin = TaiKhoanORM(
             id=uuid.uuid4(),
             email=admin_email,
-            hashed_password=ph.hash("BlueMoon@Admin2026!"),
+            hashed_password=ph.hash(raw_password),
             ho_ten="Quản trị viên Hệ thống",
             vai_tro="ADMIN",
             is_active=True,
@@ -90,6 +115,7 @@ def seed_session(session: Session) -> None:
         if (sub, obj, act) not in existing_p:
             session.add(CasbinRuleORM(ptype="p", v0=sub, v1=obj, v2=act))
 
+    seed_default_system_settings(session, resolved_cfg)
     session.commit()
 
 
@@ -97,9 +123,10 @@ def run_seed() -> None:
     settings = Settings()
     secrets = DockerSecretProvider(settings.secrets_dir)
     db_url = settings.build_database_url(secrets.get_secret("db_password"))
+    init_pw = _resolve_initial_admin_password(settings, secrets)
     session_factory = create_db_session_factory(db_url)
     with session_factory() as session:
-        seed_session(session)
+        seed_session(session, cfg=settings, initial_admin_password=init_pw)
 
 
 if __name__ == "__main__":

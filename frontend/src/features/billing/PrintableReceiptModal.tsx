@@ -1,6 +1,7 @@
 import { PrinterOutlined } from "@ant-design/icons";
 import { Button, Descriptions, Modal, Table, Tag, Typography } from "antd";
 
+import { useSystemConfig } from "../../shared/api/systemConfig";
 import { formatDateVN, formatVND } from "../../shared/utils/format";
 
 export interface PhieuThuDetail {
@@ -35,6 +36,7 @@ export function PrintableReceiptModal({
   receipt: PhieuThuDetail | null;
   onClose: () => void;
 }) {
+  const sysCfg = useSystemConfig();
   return (
     <Modal
       open={receipt !== null}
@@ -54,7 +56,7 @@ export function PrintableReceiptModal({
         <div className="bm-print-receipt">
           <div className="bm-print-header">
             <Typography.Text strong style={{ fontSize: 13 }}>
-              BAN QUẢN TRỊ TÒA NHÀ CHUNG CƯ BLUEMOON
+              {sysCfg.management_board_name.toUpperCase()}
             </Typography.Text>
             <Typography.Title level={3} style={{ margin: "6px 0 4px", color: "#1f4e79" }}>
               PHIẾU THU TIỀN DỊCH VỤ &amp; ĐÓNG GÓP

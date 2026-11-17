@@ -36,6 +36,7 @@ import dayjs from "dayjs";
 import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
+import { useSystemConfig } from "../../shared/api/systemConfig";
 import {
   CALC_METHOD_LABELS,
   REMINDER_STATUS_LABELS,
@@ -163,6 +164,7 @@ const DEBT_STATUS_MAP: Record<string, { label: string; color: string }> = {
 
 export function BillingPage() {
   const qc = useQueryClient();
+  const sysCfg = useSystemConfig();
   const [activeTab, setActiveTab] = useState("fees");
 
   // SC06 state
@@ -869,7 +871,7 @@ export function BillingPage() {
       >
         <Form form={feeForm} layout="vertical" onFinish={(v) => saveFeeMut.mutate(v)}>
           <Form.Item label="Tên khoản thu" name="ten_khoan_thu" rules={[{ required: true }]}>
-            <Input placeholder="Phí quản lý chung cư" />
+            <Input placeholder={sysCfg.sample_fee_hint} />
           </Form.Item>
           {!editingFee && (
             <Space style={{ width: "100%" }} size={12}>
@@ -968,7 +970,7 @@ export function BillingPage() {
             <Input placeholder="Đợt thu tháng 11/2026" />
           </Form.Item>
           <Form.Item label="Kỳ tháng (tùy chọn)" name="ky_thang">
-            <Input placeholder="VD: 2026-11" />
+            <Input placeholder={`VD: ${sysCfg.sample_period_hint}`} />
           </Form.Item>
           <Form.Item label="Ngày bắt đầu – Hạn nộp" name="range" rules={[{ required: true }]}>
             <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: "100%" }} />

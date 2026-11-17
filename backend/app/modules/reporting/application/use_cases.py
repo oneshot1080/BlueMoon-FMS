@@ -34,6 +34,9 @@ class ReportingUseCases:
         audit: AuditPort,
         daily_quota: int = 300,
         rate_limit_per_sec: int = 2,
+        building_name: str = "Chung cư BlueMoon",
+        management_board_name: str = "Ban Quản trị Chung cư BlueMoon",
+        reminder_subject_prefix: str = "[BlueMoon-FMS]",
     ) -> None:
         self._uow = uow
         self._query = query
@@ -41,6 +44,9 @@ class ReportingUseCases:
         self._audit = audit
         self._daily_quota = daily_quota
         self._rate_limit_per_sec = max(1, rate_limit_per_sec)
+        self._building_name = building_name
+        self._management_board_name = management_board_name
+        self._reminder_subject_prefix = reminder_subject_prefix
 
     def get_billing_stats(self, *, dot_thu_id: int | None = None) -> dict[str, object]:
         with self._uow:
@@ -49,17 +55,26 @@ class ReportingUseCases:
     def export_billing_xlsx(self, *, dot_thu_id: int | None = None) -> bytes:
         with self._uow:
             rows = self._query.list_billing_report_rows(dot_thu_id=dot_thu_id)
-        return export_billing_excel(rows, title="BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ BLUEMOON-FMS")
+        return export_billing_excel(
+            rows,
+            title=f"BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ – {self._building_name.upper()}",
+        )
 
     def export_billing_pdf(self, *, dot_thu_id: int | None = None) -> bytes:
         with self._uow:
             rows = self._query.list_billing_report_rows(dot_thu_id=dot_thu_id)
-        return export_billing_pdf(rows, title="BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ BLUEMOON-FMS")
+        return export_billing_pdf(
+            rows,
+            title=f"BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ – {self._building_name.upper()}",
+        )
 
     def export_residents_xlsx(self) -> bytes:
         with self._uow:
             rows = self._query.list_resident_report_rows()
-        return export_residents_excel(rows, title="DANH SÁCH NHÂN KHẨU CHUNG CƯ BLUEMOON-FMS")
+        return export_residents_excel(
+            rows,
+            title=f"DANH SÁCH NHÂN KHẨU – {self._building_name.upper()}",
+        )
 
     def list_reminders(self, *, dot_thu_id: int) -> list[LichSuNhacNoORM]:
         with self._uow:
@@ -111,6 +126,8 @@ class ReportingUseCases:
                         ma_ho_khau=item.ma_ho_khau,
                         ten_chu_ho=item.ten_chu_ho,
                         tong_no_nhac=item.tong_no_nhac,
+                        subject_prefix=self._reminder_subject_prefix,
+                        management_board_name=self._management_board_name,
                     )
                     dispatch_jobs.append((entry.id, item.email_nhan, subj, body))
                 else:

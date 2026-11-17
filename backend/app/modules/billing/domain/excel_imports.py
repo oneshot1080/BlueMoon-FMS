@@ -231,7 +231,12 @@ def parse_opening_debt_excel(
     return rows, errors
 
 
-def build_meter_template_bytes() -> bytes:
+def build_meter_template_bytes(
+    *,
+    include_samples: bool = True,
+    sample_apartment_code: str = "A-1205",
+    sample_period_hint: str = "2026-11",
+) -> bytes:
     """Generate sample Excel template for UC12 utility meter import."""
     wb = Workbook()
     ws = wb.active
@@ -246,9 +251,12 @@ def build_meter_template_bytes() -> bytes:
         c.font = font
         c.alignment = Alignment(horizontal="center")
         ws.column_dimensions[c.column_letter].width = 18
-    ws.append(["A-1205", "2026-11", "DIEN", 1200, 1340, ""])
-    ws.append(["A-1205", "2026-11", "NUOC", 450, 468, ""])
-    ws.append(["A-1205", "2026-11", "INTERNET", 0, 0, "FPT_GIGA"])
+    if include_samples:
+        apt = sample_apartment_code.strip() or "A-1205"
+        period = sample_period_hint.strip() or "2026-11"
+        ws.append([apt, period, "DIEN", 1200, 1340, ""])
+        ws.append([apt, period, "NUOC", 450, 468, ""])
+        ws.append([apt, period, "INTERNET", 0, 0, "FPT_GIGA"])
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()

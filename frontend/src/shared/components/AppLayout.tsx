@@ -14,6 +14,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { apiClient } from "../../app/apiClient";
 import { useAuth } from "../../app/authContext";
+import { useSystemConfig } from "../api/systemConfig";
 import { ROLE_LABELS } from "../utils/format";
 
 const { Header, Sider, Content } = Layout;
@@ -22,6 +23,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const sysCfg = useSystemConfig();
   const [pwdOpen, setPwdOpen] = useState(false);
   const [pwdForm] = Form.useForm();
 
@@ -61,7 +63,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <Layout style={{ minHeight: "100vh" }}>
       <Sider width={240} theme="dark">
         <div style={{ padding: "16px", color: "#fff", fontWeight: 700, fontSize: 16 }}>
-          Chung cư BlueMoon
+          {sysCfg.building_name}
         </div>
         <Menu
           className="bm-sider-menu"
@@ -84,7 +86,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           }}
         >
           <Typography.Text strong style={{ fontSize: 16, color: "#0f172a" }}>
-            Quản lý Thu phí &amp; Dân cư Chung cư BlueMoon
+            {sysCfg.app_subtitle} – {sysCfg.building_name}
           </Typography.Text>
           <Space>
             {user && (

@@ -87,6 +87,7 @@ const AUDIT_ENTITY_LABELS: Record<string, string> = {
   CHI_SO_DICH_VU: "Chỉ số dịch vụ",
   PHIEN_DANG_NHAP: "Phiên đăng nhập",
   CASBIN_RULE: "Quy tắc phân quyền",
+  CAU_HINH_HE_THONG: "Cấu hình hệ thống",
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, { label: string; color: string }> = {

@@ -82,17 +82,19 @@ def render_reminder_email(
     ma_ho_khau: str,
     ten_chu_ho: str | None,
     tong_no_nhac: int,
+    subject_prefix: str = "[BlueMoon-FMS]",
+    management_board_name: str = "Ban Quản trị Chung cư BlueMoon",
 ) -> tuple[str, str]:
     """Render concise Vietnamese subject & body for debt reminder email (UC13)."""
-    subject = f"[BlueMoon-FMS] Thông báo nhắc nộp phí {ten_dot} - Căn hộ {ma_can_ho}"
+    subject = f"{subject_prefix} Thông báo nhắc nộp phí {ten_dot} - Căn hộ {ma_can_ho}"
     greeting = ten_chu_ho or "Quý cư dân"
     body = (
         f"Kính gửi Ông/Bà {greeting} (Hộ khẩu {ma_ho_khau} - Căn hộ {ma_can_ho}),\n\n"
-        f"Ban Quản trị Chung cư BlueMoon trân trọng thông báo số tiền phí còn phải nộp "
+        f"{management_board_name} trân trọng thông báo số tiền phí còn phải nộp "
         f"tính đến {ten_dot} (hạn nộp {han_nop.strftime('%d/%m/%Y')}) là: "
         f"{tong_no_nhac:,} VNĐ.\n\n"
         "Kính mong Quý hộ gia đình hoàn tất thanh toán đúng hạn tại Văn phòng BQL "
         "hoặc chuyển khoản.\n"
-        "Trân trọng,\nBan Quản trị Chung cư BlueMoon."
+        f"Trân trọng,\n{management_board_name}."
     )
     return subject, body

@@ -17,6 +17,7 @@ from app.modules.reporting.adapters.outbound.pg_repos import (
 from app.modules.reporting.adapters.outbound.smtp_adapter import SmtpMailAdapter
 from app.modules.reporting.application.ports import EmailSenderPort
 from app.modules.reporting.application.use_cases import ReportingUseCases, process_outbox_jobs
+from app.shared.adapters.persistence.system_settings import get_effective_settings
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 
 router = APIRouter(prefix="/api/v1", tags=["Thống kê, Nhắc nợ & Báo cáo"])
@@ -64,32 +65,47 @@ class ReminderHistoryDTO(BaseModel):
     thoi_diem_gui: datetime
 
 
-def _build_use_cases(request: Request) -> ReportingUseCases:
+def _resolve_runtime_config(request: Request) -> dict[str, str]:
     c = get_container(request)
+    with c.session_factory() as s:
+        return get_effective_settings(s, c.settings)
+
+
+def _build_use_cases(request: Request, runtime: dict[str, str] | None = None) -> ReportingUseCases:
+    c = get_container(request)
+    cfg = runtime or _resolve_runtime_config(request)
     uow = SQLAlchemyUnitOfWork(c.session_factory)
     return ReportingUseCases(
         uow=uow,
         query=PostgresReportingQuery(uow),
         outbox=PostgresReminderOutboxRepository(uow),
         audit=PostgresAuditAdapter(uow),
-        daily_quota=c.settings.smtp_daily_quota,
+        daily_quota=int(cfg.get("smtp_daily_quota", c.settings.smtp_daily_quota)),
         rate_limit_per_sec=c.settings.smtp_rate_limit_per_sec,
+        building_name=cfg.get("building_name", c.settings.building_name),
+        management_board_name=cfg.get("management_board_name", c.settings.management_board_name),
+        reminder_subject_prefix=cfg.get(
+            "reminder_subject_prefix", c.settings.reminder_subject_prefix
+        ),
     )
 
 
-def _resolve_email_sender(request: Request) -> EmailSenderPort:
+def _resolve_email_sender(
+    request: Request, runtime: dict[str, str] | None = None
+) -> EmailSenderPort:
     override = getattr(request.app.state, "email_sender_override", None)
     if override is not None:
         return override  # type: ignore[return-value]
     c = get_container(request)
+    cfg = runtime or _resolve_runtime_config(request)
     try:
         smtp_pw = c.secrets.get_secret("smtp_password")
     except Exception:
         smtp_pw = None
     return SmtpMailAdapter(
-        host=c.settings.smtp_host,
-        port=c.settings.smtp_port,
-        from_email=c.settings.smtp_from_email,
+        host=cfg.get("smtp_host", c.settings.smtp_host),
+        port=int(cfg.get("smtp_port", c.settings.smtp_port)),
+        from_email=cfg.get("smtp_from_email", c.settings.smtp_from_email),
         password=smtp_pw,
     )
 
@@ -122,12 +138,13 @@ def trigger_debt_reminders(
 ) -> ReminderQueueResponse:
     """Tạo bản ghi LICH_SU_NHAC_NO (DANG_CHO) cho hộ còn nợ > 0 và gửi nền có rate-limit."""
     c = get_container(request)
-    uc = _build_use_cases(request)
+    runtime = _resolve_runtime_config(request)
+    uc = _build_use_cases(request, runtime)
     summary, jobs = uc.queue_debt_reminders(
         actor_id=current_user.id, dot_thu_id=dot_thu_id, client_ip=get_client_ip(request)
     )
     if jobs:
-        sender = _resolve_email_sender(request)
+        sender = _resolve_email_sender(request, runtime)
         background_tasks.add_task(
             process_outbox_jobs,
             uow_factory=lambda: SQLAlchemyUnitOfWork(c.session_factory),
@@ -175,11 +192,13 @@ def export_billing_xlsx(
     _: AuthenticatedUser = Depends(require_permission),
 ) -> Response:
     """Xuất danh sách công nợ & tình hình thu phí ra tệp .xlsx định dạng kế toán."""
-    uc = _build_use_cases(request)
+    runtime = _resolve_runtime_config(request)
+    uc = _build_use_cases(request, runtime)
+    prefix = runtime.get("report_filename_prefix", "BlueMoon")
     return Response(
         content=uc.export_billing_xlsx(dot_thu_id=dot_thu_id),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="BaoCao_ThuPhi_BlueMoon.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="BaoCao_ThuPhi_{prefix}.xlsx"'},
     )
 
 
@@ -193,11 +212,13 @@ def export_billing_pdf(
     _: AuthenticatedUser = Depends(require_permission),
 ) -> Response:
     """Xuất báo cáo tổng hợp thu phí ra tệp PDF bằng ReportLab."""
-    uc = _build_use_cases(request)
+    runtime = _resolve_runtime_config(request)
+    uc = _build_use_cases(request, runtime)
+    prefix = runtime.get("report_filename_prefix", "BlueMoon")
     return Response(
         content=uc.export_billing_pdf(dot_thu_id=dot_thu_id),
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="BaoCao_ThuPhi_BlueMoon.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="BaoCao_ThuPhi_{prefix}.pdf"'},
     )
 
 
@@ -210,9 +231,11 @@ def export_residents_xlsx(
     _: AuthenticatedUser = Depends(require_permission),
 ) -> Response:
     """Xuất danh sách nhân khẩu toàn chung cư ra tệp .xlsx phục vụ đối soát Tổ dân phố."""
-    uc = _build_use_cases(request)
+    runtime = _resolve_runtime_config(request)
+    uc = _build_use_cases(request, runtime)
+    prefix = runtime.get("report_filename_prefix", "BlueMoon")
     return Response(
         content=uc.export_residents_xlsx(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="BaoCao_DanCu_BlueMoon.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="BaoCao_DanCu_{prefix}.xlsx"'},
     )

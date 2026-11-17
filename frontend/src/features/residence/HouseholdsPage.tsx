@@ -34,6 +34,7 @@ import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
 import { useAuth } from "../../app/authContext";
+import { useSystemConfig } from "../../shared/api/systemConfig";
 import {
   RESIDENT_STATUS_LABELS,
   downloadAuthenticatedBlob,
@@ -122,6 +123,7 @@ const TEMPLATE_FILES: Record<string, string> = {
 
 export function HouseholdsPage() {
   const { user } = useAuth();
+  const sysCfg = useSystemConfig();
   const isToTruong = user?.vai_tro === "TO_TRUONG";
   const qc = useQueryClient();
 
@@ -448,7 +450,7 @@ export function HouseholdsPage() {
             children: (
               <>
                 <Input.Search
-                  placeholder="Tìm theo số căn hộ (A-1205), mã hộ (HK-A-1205) hoặc tên chủ hộ..."
+                  placeholder={`Tìm theo số căn hộ (${sysCfg.sample_apartment_code}), mã hộ (HK-${sysCfg.sample_apartment_code}) hoặc tên chủ hộ...`}
                   allowClear
                   onSearch={(v) => {
                     setPage(1);
@@ -722,7 +724,7 @@ export function HouseholdsPage() {
       >
         <Form form={aptForm} layout="vertical" onFinish={(v) => createAptMut.mutate(v)}>
           <Form.Item label="Mã căn hộ" name="ma_can_ho" rules={[{ required: true }]}>
-            <Input placeholder="A-1205" />
+            <Input placeholder={sysCfg.sample_apartment_code} />
           </Form.Item>
           <Form.Item label="Tầng" name="tang" rules={[{ required: true }]}>
             <InputNumber min={1} style={{ width: "100%" }} />
