@@ -88,6 +88,27 @@ input::placeholder {
   font-size: 14px;
 }
 
+.bm-sider-menu .ant-menu-item {
+  border-radius: 8px;
+}
+
+.bm-sider-menu .ant-menu-item .anticon {
+  font-size: 15px;
+}
+
+.bm-sider-menu .bm-menu-dual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+
+.bm-sider-menu .bm-menu-trail {
+  opacity: 0.78;
+  font-size: 13px;
+}
+
 .bm-print-receipt {
   padding: 16px;
   color: #0f172a;
@@ -117,7 +138,28 @@ input::placeholder {
     visibility: visible;
   }
 
-  .bm-print-receipt {
+  .bm-sider-menu .ant-menu-item {
+  border-radius: 8px;
+}
+
+.bm-sider-menu .ant-menu-item .anticon {
+  font-size: 15px;
+}
+
+.bm-sider-menu .bm-menu-dual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+
+.bm-sider-menu .bm-menu-trail {
+  opacity: 0.78;
+  font-size: 13px;
+}
+
+.bm-print-receipt {
     position: fixed;
     inset: 0;
     background: #fff;

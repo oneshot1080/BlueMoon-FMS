@@ -1,11 +1,12 @@
 import {
   AuditOutlined,
   DashboardOutlined,
-  DollarOutlined,
   HomeOutlined,
   KeyOutlined,
   LogoutOutlined,
+  PrinterOutlined,
   TeamOutlined,
+  WalletOutlined,
 } from "@ant-design/icons";
 import { Button, Form, Input, Layout, Menu, Modal, Space, Tag, Typography, message } from "antd";
 import axios from "axios";
@@ -39,7 +40,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
       ? [{ key: "/tam-tru-vang", icon: <TeamOutlined />, label: "Tạm trú / Tạm vắng (SC05)" }]
       : []),
     ...(user?.vai_tro === "KE_TOAN"
-      ? [{ key: "/thu-phi", icon: <DollarOutlined />, label: "Thu phí & Phiếu thu (SC08)" }]
+      ? [
+          {
+            key: "/thu-phi",
+            icon: <WalletOutlined />,
+            label: (
+              <span className="bm-menu-dual">
+                <span>Thu phí &amp; Phiếu thu (SC08)</span>
+                <PrinterOutlined className="bm-menu-trail" />
+              </span>
+            ),
+          },
+        ]
       : []),
     ...(user?.vai_tro === "ADMIN"
       ? [{ key: "/quan-tri", icon: <AuditOutlined />, label: "Quản trị & Audit (SC12)" }]
@@ -69,6 +81,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           BlueMoon-FMS
         </div>
         <Menu
+          className="bm-sider-menu"
           theme="dark"
           mode="inline"
           selectedKeys={[location.pathname]}
