@@ -34,6 +34,7 @@ DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
     ("TO_TRUONG", "/api/v1/tam-tru-vang/*", "GET"),
     ("TO_TRUONG", "/api/v1/tam-tru-vang/*", "PATCH"),
     ("TO_TRUONG", "/api/v1/thong-ke/dan-cu", "GET"),
+    ("TO_TRUONG", "/api/v1/bao-cao/dan-cu.xlsx", "GET"),
     # KE_TOAN
     ("KE_TOAN", "/api/v1/can-ho", "GET"),
     ("KE_TOAN", "/api/v1/ho-khau", "GET"),
@@ -45,15 +46,22 @@ DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
     ("KE_TOAN", "/api/v1/dot-thu", "POST"),
     ("KE_TOAN", "/api/v1/dot-thu/*", "GET"),
     ("KE_TOAN", "/api/v1/dot-thu/*", "POST"),
+    ("KE_TOAN", "/api/v1/chi-so", "GET"),
+    ("KE_TOAN", "/api/v1/chi-so", "POST"),
+    ("KE_TOAN", "/api/v1/chi-so/*", "GET"),
     ("KE_TOAN", "/api/v1/chi-so/*", "POST"),
     ("KE_TOAN", "/api/v1/phuong-tien", "GET"),
     ("KE_TOAN", "/api/v1/phuong-tien", "POST"),
+    ("KE_TOAN", "/api/v1/phuong-tien/*", "POST"),
+    ("KE_TOAN", "/api/v1/phuong-tien/*", "PATCH"),
     ("KE_TOAN", "/api/v1/cong-no/*", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu", "POST"),
     ("KE_TOAN", "/api/v1/phieu-thu/*", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu/*", "POST"),
     ("KE_TOAN", "/api/v1/thong-ke/thu-phi", "GET"),
+    ("KE_TOAN", "/api/v1/bao-cao/thu-phi.xlsx", "GET"),
+    ("KE_TOAN", "/api/v1/bao-cao/thu-phi.pdf", "GET"),
 ]
 
 

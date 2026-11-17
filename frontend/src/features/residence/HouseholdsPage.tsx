@@ -36,6 +36,7 @@ import { apiClient } from "../../app/apiClient";
 import { useAuth } from "../../app/authContext";
 import {
   RESIDENT_STATUS_LABELS,
+  downloadAuthenticatedBlob,
   formatDateVN,
   getApiErrorMessage,
 } from "../../shared/utils/format";
@@ -409,6 +410,14 @@ export function HouseholdsPage() {
         </Typography.Title>
         {isToTruong && (
           <Space wrap>
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={() =>
+                void downloadAuthenticatedBlob("/bao-cao/dan-cu.xlsx", "BaoCao_DanCu_BlueMoon.xlsx")
+              }
+            >
+              Xuất Excel Dân cư
+            </Button>
             <Button
               icon={<UploadOutlined />}
               onClick={() => {

@@ -1,6 +1,8 @@
 import axios from "axios";
 import dayjs from "dayjs";
 
+import { apiClient } from "../../app/apiClient";
+
 export function formatVND(amount: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(Math.round(amount))} VNĐ`;
 }
@@ -15,6 +17,20 @@ export function getApiErrorMessage(err: unknown, fallback: string): string {
     return String(err.response.data.detail);
   }
   return fallback;
+}
+
+export async function downloadAuthenticatedBlob(
+  url: string,
+  filename: string,
+  params?: Record<string, string | number | undefined>
+): Promise<void> {
+  const resp = await apiClient.get(url, { params, responseType: "blob" });
+  const blobUrl = window.URL.createObjectURL(new Blob([resp.data]));
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  link.click();
+  window.URL.revokeObjectURL(blobUrl);
 }
 
 export const RESIDENT_STATUS_LABELS: Record<string, { label: string; color: string }> = {

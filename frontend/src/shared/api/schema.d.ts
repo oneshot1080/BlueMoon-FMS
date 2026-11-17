@@ -628,6 +628,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/phuong-tien": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách phương tiện gửi tại chung cư (UC11)
+         * @description Liệt kê và lọc phương tiện theo hộ khẩu, loại xe, trạng thái hoặc biển số.
+         */
+        get: operations["list_vehicles_api_v1_phuong_tien_get"];
+        put?: never;
+        /**
+         * Đăng ký phương tiện mới cho hộ khẩu (UC11)
+         * @description Đăng ký xe máy / ô tô / xe điện (biển số DANG_GUI không trùng lặp).
+         */
+        post: operations["create_vehicle_api_v1_phuong_tien_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phuong-tien/{vehicle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ngưng gửi / hủy đăng ký phương tiện (UC11)
+         * @description Chuyển trạng thái phương tiện sang DA_HUY (không xóa vật lý).
+         */
+        patch: operations["cancel_vehicle_api_v1_phuong_tien__vehicle_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/phuong-tien/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import danh sách phương tiện từ Excel (UC11, UC20)
+         * @description Đọc tệp 02_PhuongTien.xlsx (dry_run=true/false) để nhập hàng loạt phương tiện.
+         */
+        post: operations["import_vehicles_excel_api_v1_phuong_tien_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chi-so": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách chỉ số điện, nước, Internet theo kỳ (UC12)
+         * @description Tra cứu chỉ số tiêu thụ điện/nước/gói Internet của từng căn hộ.
+         */
+        get: operations["list_meter_readings_api_v1_chi_so_get"];
+        put?: never;
+        /**
+         * Nhập hoặc cập nhật chỉ số dịch vụ cho 1 căn hộ (UC12)
+         * @description Ghi nhận chỉ số mới / gói Internet theo (căn hộ, kỳ tháng, loại dịch vụ).
+         */
+        post: operations["upsert_meter_reading_api_v1_chi_so_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chi-so/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tải file Excel mẫu nhập chỉ số Điện / Nước / Internet (UC12)
+         * @description Tải tệp Excel mẫu để BQL điền chỉ số điện/nước/Internet theo tháng.
+         */
+        get: operations["download_meter_template_api_v1_chi_so_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chi-so/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import hàng loạt chỉ số Điện / Nước / Internet từ Excel (UC12)
+         * @description Đọc tệp Excel chỉ số dịch vụ (dry_run=true/false) và cập nhật CHI_SO_DICH_VU.
+         */
+        post: operations["import_meter_readings_excel_api_v1_chi_so_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dot-thu/import-ton-dau-ky": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import công nợ tồn đầu kỳ trước Go-live (UC20)
+         * @description Nạp tệp 03_CongNo_TonDauKy.xlsx tạo đợt thu chốt số dư đầu kỳ.
+         */
+        post: operations["import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/thong-ke/thu-phi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thống kê tỷ lệ thu phí & công nợ tồn đọng (UC14)
+         * @description Tổng hợp số phải thu, đã thu, còn nợ và danh sách hộ còn nợ nhiều nhất.
+         */
+        get: operations["get_billing_stats_api_v1_thong_ke_thu_phi_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dot-thu/{dot_thu_id}/nhac-no": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem lịch sử gửi email nhắc nợ của đợt thu (UC13)
+         * @description Tra cứu trạng thái từng bản ghi outbox nhắc nợ (DANG_CHO/THANH_CONG/LOI_GUI).
+         */
+        get: operations["list_debt_reminders_api_v1_dot_thu__dot_thu_id__nhac_no_get"];
+        put?: never;
+        /**
+         * Kích hoạt gửi email nhắc nợ qua PostgreSQL Outbox (UC13, BR08)
+         * @description Tạo bản ghi LICH_SU_NHAC_NO (DANG_CHO) cho hộ còn nợ > 0 và gửi nền có rate-limit.
+         */
+        post: operations["trigger_debt_reminders_api_v1_dot_thu__dot_thu_id__nhac_no_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bao-cao/thu-phi.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xuất báo cáo công nợ & thu phí ra Excel (UC16)
+         * @description Xuất danh sách công nợ & tình hình thu phí ra tệp .xlsx định dạng kế toán.
+         */
+        get: operations["export_billing_xlsx_api_v1_bao_cao_thu_phi_xlsx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bao-cao/thu-phi.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xuất báo cáo công nợ & thu phí ra PDF (UC16)
+         * @description Xuất báo cáo tổng hợp thu phí ra tệp PDF bằng ReportLab.
+         */
+        get: operations["export_billing_pdf_api_v1_bao_cao_thu_phi_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bao-cao/dan-cu.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xuất danh sách nhân khẩu (che CCCD) ra Excel (UC16)
+         * @description Xuất danh sách nhân khẩu toàn chung cư ra tệp .xlsx phục vụ đối soát Tổ dân phố.
+         */
+        get: operations["export_residents_xlsx_api_v1_bao_cao_dan_cu_xlsx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -688,8 +940,60 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** BillingImportErrorDTO */
+        BillingImportErrorDTO: {
+            /** Row Number */
+            row_number: number;
+            /** Field */
+            field: string;
+            /** Message */
+            message: string;
+        };
+        /** BillingImportResponse */
+        BillingImportResponse: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Committed */
+            committed: boolean;
+            /** Total Rows */
+            total_rows: number;
+            /** Imported Count */
+            imported_count: number;
+            /** Errors */
+            errors: components["schemas"]["BillingImportErrorDTO"][];
+        };
+        /** BillingStatsDTO */
+        BillingStatsDTO: {
+            /** Total Due */
+            total_due: number;
+            /** Total Paid */
+            total_paid: number;
+            /** Total Remaining */
+            total_remaining: number;
+            /** Collection Rate Pct */
+            collection_rate_pct: number;
+            /** By Period */
+            by_period: components["schemas"]["PeriodStatDTO"][];
+            /** Top Debtors */
+            top_debtors: components["schemas"]["TopDebtorDTO"][];
+        };
+        /** Body_import_meter_readings_excel_api_v1_chi_so_import_post */
+        Body_import_meter_readings_excel_api_v1_chi_so_import_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post */
+        Body_import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post: {
+            /** File */
+            file: string;
+        };
         /** Body_import_residents_excel_api_v1_nhan_khau_import_post */
         Body_import_residents_excel_api_v1_nhan_khau_import_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_import_vehicles_excel_api_v1_phuong_tien_import_post */
+        Body_import_vehicles_excel_api_v1_phuong_tien_import_post: {
             /** File */
             file: string;
         };
@@ -733,6 +1037,27 @@ export interface components {
             old_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** ChiSoDichVuDTO */
+        ChiSoDichVuDTO: {
+            /** Id */
+            id: number;
+            /** Can Ho Id */
+            can_ho_id: number;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Ky Thang */
+            ky_thang: string;
+            /** Loai Dich Vu */
+            loai_dich_vu: string;
+            /** Chi So Cu */
+            chi_so_cu: number;
+            /** Chi So Moi */
+            chi_so_moi: number;
+            /** Tieu Thu */
+            tieu_thu: number;
+            /** Ghi Chu Goi */
+            ghi_chu_goi: string | null;
         };
         /** ChuHoCreateInput */
         ChuHoCreateInput: {
@@ -856,6 +1181,20 @@ export interface components {
             voluntary_items?: components["schemas"]["VoluntaryContributionRequest"][];
             /** Idempotency Key */
             idempotency_key?: string | null;
+        };
+        /** CreatePhuongTienRequest */
+        CreatePhuongTienRequest: {
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Loai Xe */
+            loai_xe: string;
+            /** Bien So */
+            bien_so: string;
+            /**
+             * Ngay Bat Dau
+             * Format: date
+             */
+            ngay_bat_dau: string;
         };
         /** CreateTamTruTamVangRequest */
         CreateTamTruTamVangRequest: {
@@ -1232,6 +1571,21 @@ export interface components {
             /** Is Chu Ho */
             is_chu_ho: boolean;
         };
+        /** PeriodStatDTO */
+        PeriodStatDTO: {
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Ten Dot */
+            ten_dot: string;
+            /** Trang Thai */
+            trang_thai: string;
+            /** Phai Thu */
+            phai_thu: number;
+            /** Da Thu */
+            da_thu: number;
+            /** Con Lai */
+            con_lai: number;
+        };
         /** PhieuThuDetailDTO */
         PhieuThuDetailDTO: {
             /** Id */
@@ -1324,6 +1678,28 @@ export interface components {
             /** Ly Do Huy */
             ly_do_huy: string | null;
         };
+        /** PhuongTienDTO */
+        PhuongTienDTO: {
+            /** Id */
+            id: number;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Loai Xe */
+            loai_xe: string;
+            /** Bien So */
+            bien_so: string;
+            /**
+             * Ngay Bat Dau
+             * Format: date
+             */
+            ngay_bat_dau: string;
+            /** Trang Thai */
+            trang_thai: string;
+        };
         /** PriceTierDTO */
         PriceTierDTO: {
             /** Id */
@@ -1339,6 +1715,37 @@ export interface components {
             bac_den?: number | null;
             /** Don Gia */
             don_gia: number;
+        };
+        /** ReminderHistoryDTO */
+        ReminderHistoryDTO: {
+            /** Id */
+            id: number;
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Email Nhan */
+            email_nhan: string;
+            /** Tong No Nhac */
+            tong_no_nhac: number;
+            /** Trang Thai */
+            trang_thai: string;
+            /**
+             * Thoi Diem Gui
+             * Format: date-time
+             */
+            thoi_diem_gui: string;
+        };
+        /** ReminderQueueResponse */
+        ReminderQueueResponse: {
+            /** Dot Thu Id */
+            dot_thu_id: number;
+            /** Queued */
+            queued: number;
+            /** Skipped No Email */
+            skipped_no_email: number;
+            /** Remaining Quota */
+            remaining_quota: number;
         };
         /** ResidentDemographicsDTO */
         ResidentDemographicsDTO: {
@@ -1425,6 +1832,17 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** TopDebtorDTO */
+        TopDebtorDTO: {
+            /** Ho Khau Id */
+            ho_khau_id: number;
+            /** Ma Ho Khau */
+            ma_ho_khau: string;
+            /** Ma Can Ho */
+            ma_can_ho: string;
+            /** Con Lai */
+            con_lai: number;
+        };
         /** UpdateHoKhauRequest */
         UpdateHoKhauRequest: {
             /** Ghi Chu */
@@ -1484,6 +1902,21 @@ export interface components {
             vai_tro?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+        };
+        /** UpsertChiSoRequest */
+        UpsertChiSoRequest: {
+            /** Can Ho Id */
+            can_ho_id: number;
+            /** Ky Thang */
+            ky_thang: string;
+            /** Loai Dich Vu */
+            loai_dich_vu: string;
+            /** Chi So Cu */
+            chi_so_cu: number;
+            /** Chi So Moi */
+            chi_so_moi: number;
+            /** Ghi Chu Goi */
+            ghi_chu_goi?: string | null;
         };
         /** UserSummaryDTO */
         UserSummaryDTO: {
@@ -2805,6 +3238,474 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vehicles_api_v1_phuong_tien_get: {
+        parameters: {
+            query?: {
+                ho_khau_id?: number | null;
+                loai_xe?: string | null;
+                trang_thai?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuongTienDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_vehicle_api_v1_phuong_tien_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePhuongTienRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhuongTienDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_vehicle_api_v1_phuong_tien__vehicle_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_vehicles_excel_api_v1_phuong_tien_import_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_vehicles_excel_api_v1_phuong_tien_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_meter_readings_api_v1_chi_so_get: {
+        parameters: {
+            query?: {
+                ky_thang?: string | null;
+                loai_dich_vu?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChiSoDichVuDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_meter_reading_api_v1_chi_so_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertChiSoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_meter_template_api_v1_chi_so_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    import_meter_readings_excel_api_v1_chi_so_import_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_meter_readings_excel_api_v1_chi_so_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_billing_stats_api_v1_thong_ke_thu_phi_get: {
+        parameters: {
+            query?: {
+                dot_thu_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingStatsDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_debt_reminders_api_v1_dot_thu__dot_thu_id__nhac_no_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dot_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderHistoryDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_debt_reminders_api_v1_dot_thu__dot_thu_id__nhac_no_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dot_thu_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderQueueResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_billing_xlsx_api_v1_bao_cao_thu_phi_xlsx_get: {
+        parameters: {
+            query?: {
+                dot_thu_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_billing_pdf_api_v1_bao_cao_thu_phi_pdf_get: {
+        parameters: {
+            query?: {
+                dot_thu_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_residents_xlsx_api_v1_bao_cao_dan_cu_xlsx_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

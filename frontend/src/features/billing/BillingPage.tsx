@@ -1,11 +1,14 @@
 import {
   CloseCircleOutlined,
   DollarOutlined,
+  DownloadOutlined,
   EditOutlined,
   EyeOutlined,
   LockOutlined,
+  MailOutlined,
   PlusOutlined,
   PrinterOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,14 +29,21 @@ import {
   Tabs,
   Tag,
   Typography,
+  Upload,
   message,
 } from "antd";
 import dayjs from "dayjs";
 import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
-import { formatDateVN, formatVND, getApiErrorMessage } from "../../shared/utils/format";
+import {
+  downloadAuthenticatedBlob,
+  formatDateVN,
+  formatVND,
+  getApiErrorMessage,
+} from "../../shared/utils/format";
 import { type PhieuThuDetail, PrintableReceiptModal } from "./PrintableReceiptModal";
+import { VehiclesAndMetersTab } from "./VehiclesAndMetersTab";
 
 interface PriceTier {
   id?: number;
@@ -164,6 +174,10 @@ export function BillingPage() {
   const [dotModalOpen, setDotModalOpen] = useState(false);
   const [selectedDotId, setSelectedDotId] = useState<number | null>(null);
   const [dotForm] = Form.useForm();
+  const [reminderDot, setReminderDot] = useState<DotThuItem | null>(null);
+  const [openingDebtOpen, setOpeningDebtOpen] = useState(false);
+  const [openingDebtFile, setOpeningDebtFile] = useState<File | null>(null);
+  const [openingDebtMsg, setOpeningDebtMsg] = useState<string | null>(null);
 
   // SC08 state
   const [payDotId, setPayDotId] = useState<number | undefined>(undefined);
@@ -219,6 +233,65 @@ export function BillingPage() {
           params: { page: receiptPage, page_size: 10 },
         })
       ).data,
+  });
+
+  const remindersQuery = useQuery({
+    queryKey: ["nhac-no", reminderDot?.id],
+    enabled: reminderDot !== null,
+    queryFn: async () =>
+      (
+        await apiClient.get<
+          Array<{
+            id: number;
+            ho_khau_id: number;
+            email_nhan: string;
+            tong_no_nhac: number;
+            trang_thai: string;
+            thoi_diem_gui: string;
+          }>
+        >(`/dot-thu/${reminderDot?.id}/nhac-no`)
+      ).data,
+  });
+
+  const triggerRemindMut = useMutation({
+    mutationFn: (dotId: number) =>
+      apiClient.post<{ queued: number; skipped_no_email: number; remaining_quota: number }>(
+        `/dot-thu/${dotId}/nhac-no`
+      ),
+    onSuccess: (res) => {
+      message.success(
+        `Đã xếp hàng ${res.data.queued} email nhắc nợ (bỏ qua ${res.data.skipped_no_email} hộ thiếu email).`
+      );
+      void qc.invalidateQueries({ queryKey: ["nhac-no", reminderDot?.id] });
+    },
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể gửi nhắc nợ.")),
+  });
+
+  const openingDebtMut = useMutation({
+    mutationFn: async ({ file, dryRun }: { file: File; dryRun: boolean }) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await apiClient.post<{
+        committed: boolean;
+        imported_count: number;
+        errors: Array<{ row_number: number; message: string }>;
+      }>("/dot-thu/import-ton-dau-ky", fd, {
+        params: { dry_run: dryRun },
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return data;
+    },
+    onSuccess: (r) => {
+      if (r.errors.length > 0) {
+        setOpeningDebtMsg(`Lỗi dòng ${r.errors[0].row_number}: ${r.errors[0].message}`);
+      } else if (r.committed) {
+        setOpeningDebtMsg(`Đã tạo đợt Công nợ tồn đầu kỳ với ${r.imported_count} hộ.`);
+        void qc.invalidateQueries({ queryKey: ["dot-thu"] });
+      } else {
+        setOpeningDebtMsg(`Kiểm tra hợp lệ ${r.imported_count} hộ tồn đầu kỳ (Dry-run).`);
+      }
+    },
+    onError: (e) => message.error(getApiErrorMessage(e, "Không thể import tồn đầu kỳ.")),
   });
 
   const saveFeeMut = useMutation({
@@ -457,7 +530,7 @@ export function BillingPage() {
             label: "Đợt thu gộp & Công nợ (SC07)",
             children: (
               <>
-                <Space style={{ marginBottom: 16 }}>
+                <Space wrap style={{ marginBottom: 16 }}>
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -467,6 +540,38 @@ export function BillingPage() {
                     }}
                   >
                     Mở đợt thu mới (UC09)
+                  </Button>
+                  <Button
+                    icon={<UploadOutlined />}
+                    onClick={() => {
+                      setOpeningDebtFile(null);
+                      setOpeningDebtMsg(null);
+                      setOpeningDebtOpen(true);
+                    }}
+                  >
+                    Import Tồn đầu kỳ (UC20)
+                  </Button>
+                  <Button
+                    icon={<DownloadOutlined />}
+                    onClick={() =>
+                      void downloadAuthenticatedBlob(
+                        "/bao-cao/thu-phi.xlsx",
+                        "BaoCao_ThuPhi_BlueMoon.xlsx"
+                      )
+                    }
+                  >
+                    Xuất Excel (UC16)
+                  </Button>
+                  <Button
+                    icon={<DownloadOutlined />}
+                    onClick={() =>
+                      void downloadAuthenticatedBlob(
+                        "/bao-cao/thu-phi.pdf",
+                        "BaoCao_ThuPhi_BlueMoon.pdf"
+                      )
+                    }
+                  >
+                    Xuất PDF (UC16)
                   </Button>
                 </Space>
 
@@ -504,14 +609,23 @@ export function BillingPage() {
                             Snapshot &amp; Công nợ
                           </Button>
                           {row.trang_thai === "DANG_THU" && (
-                            <Popconfirm
-                              title="Khóa sổ đợt thu này? Sau khi khóa không thể thu thêm hoặc hủy phiếu."
-                              onConfirm={() => lockPeriodMut.mutate(row.id)}
-                            >
-                              <Button size="small" icon={<LockOutlined />}>
-                                Khóa sổ
+                            <>
+                              <Button
+                                size="small"
+                                icon={<MailOutlined />}
+                                onClick={() => setReminderDot(row)}
+                              >
+                                Nhắc nợ
                               </Button>
-                            </Popconfirm>
+                              <Popconfirm
+                                title="Khóa sổ đợt thu này? Sau khi khóa không thể thu thêm hoặc hủy phiếu."
+                                onConfirm={() => lockPeriodMut.mutate(row.id)}
+                              >
+                                <Button size="small" icon={<LockOutlined />}>
+                                  Khóa sổ
+                                </Button>
+                              </Popconfirm>
+                            </>
                           )}
                         </Space>
                       ),
@@ -712,6 +826,11 @@ export function BillingPage() {
                 />
               </>
             ),
+          },
+          {
+            key: "vehicles-meters",
+            label: "Phương tiện & Chỉ số (SC09)",
+            children: <VehiclesAndMetersTab />,
           },
         ]}
       />
@@ -955,6 +1074,84 @@ export function BillingPage() {
       </Modal>
 
       <PrintableReceiptModal receipt={printReceipt} onClose={() => setPrintReceipt(null)} />
+
+      {/* Modal Outbox Nhắc nợ (UC13) */}
+      <Modal
+        title={`Nhắc nợ Email – ${reminderDot?.ten_dot ?? ""} (UC13 / BR08)`}
+        open={reminderDot !== null}
+        width={680}
+        onCancel={() => setReminderDot(null)}
+        footer={[
+          <Button key="close" onClick={() => setReminderDot(null)}>
+            Đóng
+          </Button>,
+          <Button
+            key="send"
+            type="primary"
+            icon={<MailOutlined />}
+            loading={triggerRemindMut.isPending}
+            onClick={() => reminderDot && triggerRemindMut.mutate(reminderDot.id)}
+          >
+            Kích hoạt gửi nhắc nợ
+          </Button>,
+        ]}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          loading={remindersQuery.isLoading}
+          dataSource={remindersQuery.data ?? []}
+          pagination={{ pageSize: 6 }}
+          columns={[
+            { title: "Email nhận", dataIndex: "email_nhan" },
+            { title: "Số nợ nhắc", dataIndex: "tong_no_nhac", render: formatVND },
+            { title: "Trạng thái", dataIndex: "trang_thai" },
+            { title: "Thời điểm", dataIndex: "thoi_diem_gui", render: formatDateVN },
+          ]}
+        />
+      </Modal>
+
+      {/* Modal Import Tồn đầu kỳ (UC20) */}
+      <Modal
+        title="Import Công nợ tồn đầu kỳ trước Go-live (UC20)"
+        open={openingDebtOpen}
+        onCancel={() => setOpeningDebtOpen(false)}
+        footer={null}
+      >
+        <Upload
+          accept=".xlsx"
+          maxCount={1}
+          beforeUpload={(f) => {
+            setOpeningDebtFile(f);
+            setOpeningDebtMsg(null);
+            return false;
+          }}
+        >
+          <Button icon={<UploadOutlined />}>Chọn tệp 03_CongNo_TonDauKy.xlsx</Button>
+        </Upload>
+        <Space style={{ marginTop: 16, marginBottom: 12 }}>
+          <Button
+            disabled={!openingDebtFile}
+            loading={openingDebtMut.isPending}
+            onClick={() =>
+              openingDebtFile && openingDebtMut.mutate({ file: openingDebtFile, dryRun: true })
+            }
+          >
+            Kiểm tra thử (Dry-run)
+          </Button>
+          <Button
+            type="primary"
+            disabled={!openingDebtFile}
+            loading={openingDebtMut.isPending}
+            onClick={() =>
+              openingDebtFile && openingDebtMut.mutate({ file: openingDebtFile, dryRun: false })
+            }
+          >
+            Chốt công nợ đầu kỳ
+          </Button>
+        </Space>
+        {openingDebtMsg && <Alert type="info" showIcon message={openingDebtMsg} />}
+      </Modal>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Statistic, Tag, Typography } from "antd";
+import { Statistic, Table, Tag, Typography } from "antd";
 
 import { apiClient } from "../../app/apiClient";
 import { useAuth } from "../../app/authContext";
@@ -18,6 +18,27 @@ interface ResidentDemographics {
   expiring_soon_temp: number;
 }
 
+interface BillingStats {
+  total_due: number;
+  total_paid: number;
+  total_remaining: number;
+  collection_rate_pct: number;
+  by_period: Array<{
+    dot_thu_id: number;
+    ten_dot: string;
+    trang_thai: string;
+    phai_thu: number;
+    da_thu: number;
+    con_lai: number;
+  }>;
+  top_debtors: Array<{
+    ho_khau_id: number;
+    ma_ho_khau: string;
+    ma_can_ho: string;
+    con_lai: number;
+  }>;
+}
+
 const AGE_BUCKET_LABELS: Record<string, string> = {
   "0-5": "Mầm non (0–5 tuổi)",
   "6-17": "Học sinh (6–17 tuổi)",
@@ -28,6 +49,7 @@ const AGE_BUCKET_LABELS: Record<string, string> = {
 export function DashboardPage() {
   const { user } = useAuth();
   const isToTruong = user?.vai_tro === "TO_TRUONG";
+  const isKeToan = user?.vai_tro === "KE_TOAN";
 
   const healthQuery = useQuery({
     queryKey: ["system-health"],
@@ -45,7 +67,14 @@ export function DashboardPage() {
     queryFn: async () => (await apiClient.get<ResidentDemographics>("/thong-ke/dan-cu")).data,
   });
 
+  const billingStatsQuery = useQuery({
+    queryKey: ["billing-stats"],
+    enabled: isKeToan,
+    queryFn: async () => (await apiClient.get<BillingStats>("/thong-ke/thu-phi")).data,
+  });
+
   const d = demoQuery.data;
+  const b = billingStatsQuery.data;
 
   return (
     <div>
@@ -59,31 +88,57 @@ export function DashboardPage() {
       <div className="bm-kpi-grid">
         <div className="bm-kpi-item">
           <Statistic
-            title={isToTruong ? "Hộ khẩu hiệu lực" : "Tổng số hộ khẩu"}
-            value={d?.active_households ?? 0}
-            suffix={d ? `/ ${d.total_apartments} căn` : undefined}
+            title={
+              isKeToan
+                ? "Tổng phải thu (toàn kỳ)"
+                : isToTruong
+                  ? "Hộ khẩu hiệu lực"
+                  : "Tổng số hộ khẩu"
+            }
+            value={isKeToan ? formatVND(b?.total_due ?? 0) : d?.active_households ?? 0}
+            suffix={!isKeToan && d ? `/ ${d.total_apartments} căn` : undefined}
           />
         </div>
         <div className="bm-kpi-item">
           <Statistic
-            title="Nhân khẩu đang cư trú"
-            value={d?.active_total ?? 0}
+            title={isKeToan ? "Tổng đã thu" : "Nhân khẩu đang cư trú"}
+            value={isKeToan ? formatVND(b?.total_paid ?? 0) : d?.active_total ?? 0}
           />
         </div>
         <div className="bm-kpi-item">
           <Statistic
-            title={isToTruong ? "Tạm trú / Tạm vắng hiệu lực" : "Phải thu đợt hiện tại"}
+            title={
+              isKeToan
+                ? "Công nợ còn lại"
+                : isToTruong
+                  ? "Tạm trú / Tạm vắng hiệu lực"
+                  : "Phải thu đợt hiện tại"
+            }
             value={
-              isToTruong
-                ? `${d?.active_temp_residence ?? 0} / ${d?.active_temp_absence ?? 0}`
-                : formatVND(0)
+              isKeToan
+                ? formatVND(b?.total_remaining ?? 0)
+                : isToTruong
+                  ? `${d?.active_temp_residence ?? 0} / ${d?.active_temp_absence ?? 0}`
+                  : formatVND(0)
             }
           />
         </div>
         <div className="bm-kpi-item">
           <Statistic
-            title={isToTruong ? "Hồ sơ sắp hết hạn (≤ 7 ngày)" : "Đã thu đợt hiện tại"}
-            value={isToTruong ? d?.expiring_soon_temp ?? 0 : formatVND(0)}
+            title={
+              isKeToan
+                ? "Tỷ lệ thu hoàn thành"
+                : isToTruong
+                  ? "Hồ sơ sắp hết hạn (≤ 7 ngày)"
+                  : "Đã thu đợt hiện tại"
+            }
+            value={
+              isKeToan
+                ? `${b?.collection_rate_pct ?? 0}%`
+                : isToTruong
+                  ? d?.expiring_soon_temp ?? 0
+                  : formatVND(0)
+            }
           />
         </div>
       </div>
@@ -118,6 +173,43 @@ export function DashboardPage() {
                 <strong>{count}</strong>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {isKeToan && b && (
+        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 24, marginTop: 24 }}>
+          <div>
+            <Typography.Title level={2} style={{ fontSize: 16 }}>
+              Tình hình thu phí theo Đợt (UC14)
+            </Typography.Title>
+            <Table
+              size="small"
+              rowKey="dot_thu_id"
+              pagination={false}
+              dataSource={b.by_period}
+              columns={[
+                { title: "Đợt thu", dataIndex: "ten_dot" },
+                { title: "Phải thu", dataIndex: "phai_thu", render: formatVND },
+                { title: "Đã thu", dataIndex: "da_thu", render: formatVND },
+                { title: "Còn lại", dataIndex: "con_lai", render: formatVND },
+              ]}
+            />
+          </div>
+          <div>
+            <Typography.Title level={2} style={{ fontSize: 16 }}>
+              Hộ còn nợ nhiều nhất
+            </Typography.Title>
+            <Table
+              size="small"
+              rowKey="ho_khau_id"
+              pagination={false}
+              dataSource={b.top_debtors}
+              columns={[
+                { title: "Căn hộ", dataIndex: "ma_can_ho" },
+                { title: "Còn nợ", dataIndex: "con_lai", render: formatVND },
+              ]}
+            />
           </div>
         </div>
       )}
