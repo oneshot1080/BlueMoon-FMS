@@ -52,20 +52,23 @@ export function LoginPage() {
     >
       <Card className="bm-login-card">
         <Typography.Title level={3} className="bm-login-title">
-          BlueMoon-FMS
+          Chung cư BlueMoon
         </Typography.Title>
+        <Typography.Paragraph type="secondary" style={{ textAlign: "center", marginBottom: 20 }}>
+          Hệ thống Quản lý Thu phí &amp; Dân cư
+        </Typography.Paragraph>
         {errorMsg && (
           <Alert type="error" message={errorMsg} showIcon style={{ marginBottom: 16 }} />
         )}
         <Form layout="vertical" onFinish={onFinish} className="bm-login-form">
           <Form.Item
-            label="Username / Email"
+            label="Email"
             name="email"
-            rules={[{ required: true, message: "Vui lòng nhập username hoặc email." }]}
+            rules={[{ required: true, message: "Vui lòng nhập email." }]}
           >
             <Input
               prefix={<UserOutlined />}
-              placeholder="admin hoặc admin@bluemoon-fms.local"
+              placeholder="email@bluemoon-fms.local"
             />
           </Form.Item>
           <Form.Item

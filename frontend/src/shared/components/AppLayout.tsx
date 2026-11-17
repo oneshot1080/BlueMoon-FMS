@@ -4,7 +4,6 @@ import {
   HomeOutlined,
   KeyOutlined,
   LogoutOutlined,
-  PrinterOutlined,
   TeamOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
@@ -15,14 +14,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { apiClient } from "../../app/apiClient";
 import { useAuth } from "../../app/authContext";
+import { ROLE_LABELS } from "../utils/format";
 
 const { Header, Sider, Content } = Layout;
-
-const ROLE_LABELS: Record<string, { text: string; color: string }> = {
-  ADMIN: { text: "Quản trị viên", color: "purple" },
-  TO_TRUONG: { text: "Tổ trưởng dân phố", color: "blue" },
-  KE_TOAN: { text: "Kế toán BQT", color: "green" },
-};
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -32,29 +26,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [pwdForm] = Form.useForm();
 
   const items = [
-    { key: "/", icon: <DashboardOutlined />, label: "Tổng quan (SC02)" },
+    { key: "/", icon: <DashboardOutlined />, label: "Tổng quan" },
     ...(user?.vai_tro === "TO_TRUONG" || user?.vai_tro === "KE_TOAN"
-      ? [{ key: "/ho-khau", icon: <HomeOutlined />, label: "Hộ khẩu & Căn hộ (SC03)" }]
+      ? [{ key: "/ho-khau", icon: <HomeOutlined />, label: "Hộ khẩu & Căn hộ" }]
       : []),
     ...(user?.vai_tro === "TO_TRUONG"
-      ? [{ key: "/tam-tru-vang", icon: <TeamOutlined />, label: "Tạm trú / Tạm vắng (SC05)" }]
+      ? [{ key: "/tam-tru-vang", icon: <TeamOutlined />, label: "Tạm trú / Tạm vắng" }]
       : []),
     ...(user?.vai_tro === "KE_TOAN"
-      ? [
-          {
-            key: "/thu-phi",
-            icon: <WalletOutlined />,
-            label: (
-              <span className="bm-menu-dual">
-                <span>Thu phí &amp; Phiếu thu (SC08)</span>
-                <PrinterOutlined className="bm-menu-trail" />
-              </span>
-            ),
-          },
-        ]
+      ? [{ key: "/thu-phi", icon: <WalletOutlined />, label: "Thu phí & Phiếu thu" }]
       : []),
     ...(user?.vai_tro === "ADMIN"
-      ? [{ key: "/quan-tri", icon: <AuditOutlined />, label: "Quản trị & Audit (SC12)" }]
+      ? [{ key: "/quan-tri", icon: <AuditOutlined />, label: "Quản trị Hệ thống" }]
       : []),
   ];
 
@@ -76,9 +59,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
-      <Sider width={264} theme="dark">
+      <Sider width={240} theme="dark">
         <div style={{ padding: "16px", color: "#fff", fontWeight: 700, fontSize: 16 }}>
-          BlueMoon-FMS
+          Chung cư BlueMoon
         </div>
         <Menu
           className="bm-sider-menu"
@@ -132,7 +115,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </Layout>
 
       <Modal
-        title="Đổi mật khẩu (UC02)"
+        title="Đổi mật khẩu"
         open={pwdOpen}
         onCancel={() => setPwdOpen(false)}
         onOk={() => pwdForm.submit()}

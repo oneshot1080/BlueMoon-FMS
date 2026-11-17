@@ -171,10 +171,10 @@ export function TempResidencePage() {
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
         <Typography.Title level={1} className="bm-page-title" style={{ margin: 0 }}>
-          Quản lý Tạm trú &amp; Tạm vắng (SC05)
+          Quản lý Tạm trú &amp; Tạm vắng
         </Typography.Title>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-          Đăng ký mới (UC06)
+          Đăng ký mới
         </Button>
       </Space>
 
@@ -301,7 +301,7 @@ export function TempResidencePage() {
 
       {/* Modal Đăng ký Tạm trú / Tạm vắng */}
       <Modal
-        title="Đăng ký Tạm trú / Tạm vắng (UC06)"
+        title="Đăng ký Tạm trú / Tạm vắng"
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => form.submit()}
@@ -366,7 +366,7 @@ export function TempResidencePage() {
               </Form.Item>
               <Form.Item name="create_nhan_khau" valuePropName="checked">
                 <Checkbox>
-                  Người thuê dài hạn (tạo thêm bản ghi NHAN_KHAU TAM_TRU để thống kê UC15)
+                  Người thuê dài hạn (tính vào danh sách nhân khẩu cư trú)
                 </Checkbox>
               </Form.Item>
               {watchCreateNk && (

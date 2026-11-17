@@ -406,7 +406,7 @@ export function HouseholdsPage() {
     <div>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }}>
         <Typography.Title level={1} className="bm-page-title" style={{ margin: 0 }}>
-          Danh sách Hộ khẩu &amp; Nhân khẩu (SC03 – SC04)
+          Quản lý Hộ khẩu &amp; Nhân khẩu
         </Typography.Title>
         {isToTruong && (
           <Space wrap>
@@ -426,7 +426,7 @@ export function HouseholdsPage() {
                 setImportOpen(true);
               }}
             >
-              Import Excel &amp; Mẫu UC20
+              Nhập từ Excel
             </Button>
             <Button icon={<HomeOutlined />} onClick={() => setAptModalOpen(true)}>
               Thêm căn hộ
@@ -444,7 +444,7 @@ export function HouseholdsPage() {
         items={[
           {
             key: "households",
-            label: "Hộ khẩu & Căn hộ (SC03)",
+            label: "Hộ khẩu & Căn hộ",
             children: (
               <>
                 <Input.Search
@@ -503,7 +503,7 @@ export function HouseholdsPage() {
             ? [
                 {
                   key: "residents",
-                  label: "Tra cứu Nhân khẩu (UC07)",
+                  label: "Tra cứu Nhân khẩu",
                   children: (
                     <>
                       <Space wrap style={{ marginBottom: 16 }}>
@@ -735,7 +735,7 @@ export function HouseholdsPage() {
 
       {/* Modal Lập hộ khẩu mới */}
       <Modal
-        title="Lập hộ khẩu mới kèm Chủ hộ (UC04)"
+        title="Lập hộ khẩu mới kèm Chủ hộ"
         open={hkModalOpen}
         onCancel={() => setHkModalOpen(false)}
         onOk={() => hkForm.submit()}
@@ -854,7 +854,7 @@ export function HouseholdsPage() {
 
       {/* Modal Thêm nhân khẩu (UC05) */}
       <Modal
-        title="Thêm nhân khẩu vào hộ (UC05)"
+        title="Thêm nhân khẩu vào hộ"
         open={addResOpen}
         onCancel={() => setAddResOpen(false)}
         onOk={() => addResForm.submit()}
@@ -948,7 +948,7 @@ export function HouseholdsPage() {
           <Form.Item label="Số CCCD (12 chữ số)" name="so_cccd">
             <Input maxLength={12} />
           </Form.Item>
-          <Form.Item label="Trạng thái cư trú (BR05 — không xóa vật lý)" name="trang_thai">
+          <Form.Item label="Trạng thái cư trú" name="trang_thai">
             <Select
               options={Object.entries(RESIDENT_STATUS_LABELS).map(([k, v]) => ({
                 value: k,
@@ -964,14 +964,14 @@ export function HouseholdsPage() {
 
       {/* Modal Import Excel & Tải bộ 3 mẫu Data Migration (UC05, UC20) */}
       <Modal
-        title="Import Excel Dân cư & Bộ mẫu Data Migration (UC05 / UC20)"
+        title="Nhập dữ liệu dân cư từ Excel"
         open={importOpen}
         width={720}
         onCancel={() => setImportOpen(false)}
         footer={null}
       >
         <Typography.Paragraph>
-          Tải bộ 3 tệp Excel mẫu chuẩn (có sẵn DataValidation định dạng ngày &amp; 12 số CCCD):
+          Tải bộ tệp Excel mẫu chuẩn (đã định dạng sẵn ngày sinh và 12 chữ số CCCD):
         </Typography.Paragraph>
         <Space wrap style={{ marginBottom: 16 }}>
           <Button
@@ -1005,7 +1005,7 @@ export function HouseholdsPage() {
               setImportReport(null);
             }}
           >
-            <Button icon={<UploadOutlined />}>Chọn tệp .xlsx để kiểm tra / import</Button>
+            <Button icon={<UploadOutlined />}>Chọn tệp .xlsx để kiểm tra / nhập</Button>
           </Upload>
         </div>
 
@@ -1015,7 +1015,7 @@ export function HouseholdsPage() {
             loading={importMut.isPending}
             onClick={() => importFile && importMut.mutate({ file: importFile, dryRun: true })}
           >
-            Kiểm tra thử (Dry-run)
+            Kiểm tra dữ liệu trước
           </Button>
           <Button
             type="primary"
@@ -1023,7 +1023,7 @@ export function HouseholdsPage() {
             loading={importMut.isPending}
             onClick={() => importFile && importMut.mutate({ file: importFile, dryRun: false })}
           >
-            Xác nhận Import chính thức
+            Xác nhận nhập dữ liệu
           </Button>
         </Space>
 

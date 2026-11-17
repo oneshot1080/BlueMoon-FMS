@@ -96,24 +96,6 @@ input::placeholder {
   font-size: 15px;
 }
 
-.bm-sider-menu .bm-menu-dual {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 8px;
-}
-
-.bm-sider-menu .bm-menu-dual > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bm-sider-menu .bm-menu-trail {
-  opacity: 0.78;
-  font-size: 13px;
-}
-
 .bm-print-receipt {
   padding: 16px;
   color: #0f172a;
@@ -149,24 +131,6 @@ input::placeholder {
 
 .bm-sider-menu .ant-menu-item .anticon {
   font-size: 15px;
-}
-
-.bm-sider-menu .bm-menu-dual {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 8px;
-}
-
-.bm-sider-menu .bm-menu-dual > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bm-sider-menu .bm-menu-trail {
-  opacity: 0.78;
-  font-size: 13px;
 }
 
 .bm-print-receipt {

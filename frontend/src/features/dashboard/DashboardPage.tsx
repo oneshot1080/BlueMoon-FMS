@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Statistic, Table, Typography } from "antd";
+import { useNavigate } from "react-router-dom";
 
 import { apiClient } from "../../app/apiClient";
-import { useAuth } from "../../app/authContext";
+import { type AuthUser, useAuth } from "../../app/authContext";
 import { GENDER_LABELS, RESIDENT_STATUS_LABELS, formatVND } from "../../shared/utils/format";
 
 interface ResidentDemographics {
@@ -47,9 +48,11 @@ const AGE_BUCKET_LABELS: Record<string, string> = {
 };
 
 export function DashboardPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isToTruong = user?.vai_tro === "TO_TRUONG";
   const isKeToan = user?.vai_tro === "KE_TOAN";
+  const isAdmin = user?.vai_tro === "ADMIN";
 
   const healthQuery = useQuery({
     queryKey: ["system-health"],
@@ -73,80 +76,96 @@ export function DashboardPage() {
     queryFn: async () => (await apiClient.get<BillingStats>("/thong-ke/thu-phi")).data,
   });
 
+  const adminUsersQuery = useQuery({
+    queryKey: ["dashboard-admin-users"],
+    enabled: isAdmin,
+    queryFn: async () => (await apiClient.get<AuthUser[]>("/admin/users")).data,
+  });
+
+  const adminAuditQuery = useQuery({
+    queryKey: ["dashboard-admin-audit"],
+    enabled: isAdmin,
+    queryFn: async () =>
+      (await apiClient.get<{ items: unknown[]; total: number }>("/admin/audit-logs")).data,
+  });
+
   const d = demoQuery.data;
   const b = billingStatsQuery.data;
+  const totalUsers = adminUsersQuery.data?.length ?? 0;
+  const activeUsers = adminUsersQuery.data?.filter((u) => u.is_active).length ?? 0;
+  const totalAuditLogs = adminAuditQuery.data?.total ?? 0;
 
   return (
     <div>
       <Typography.Title level={1} className="bm-page-title">
-        Tổng quan Hệ thống (SC02)
+        Tổng quan Hệ thống
       </Typography.Title>
-      <Tag color={healthQuery.isSuccess ? "green" : "orange"} style={{ marginBottom: 20 }}>
-        API Backend: {healthQuery.isSuccess ? "Đang hoạt động" : "Chưa kết nối"}
-      </Tag>
+      {healthQuery.isError && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 20 }}
+          message="Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại kết nối mạng."
+        />
+      )}
 
-      <div className="bm-kpi-grid">
-        <div className="bm-kpi-item">
-          <Statistic
-            title={
-              isKeToan
-                ? "Tổng phải thu (toàn kỳ)"
-                : isToTruong
-                  ? "Hộ khẩu hiệu lực"
-                  : "Tổng số hộ khẩu"
-            }
-            value={isKeToan ? formatVND(b?.total_due ?? 0) : d?.active_households ?? 0}
-            suffix={!isKeToan && d ? `/ ${d.total_apartments} căn` : undefined}
-          />
+      {isAdmin ? (
+        <div className="bm-kpi-grid">
+          <div className="bm-kpi-item">
+            <Statistic title="Tổng tài khoản nội bộ" value={totalUsers} />
+          </div>
+          <div className="bm-kpi-item">
+            <Statistic title="Tài khoản đang hoạt động" value={activeUsers} />
+          </div>
+          <div className="bm-kpi-item">
+            <Statistic title="Nhật ký hoạt động ghi nhận" value={totalAuditLogs} />
+          </div>
+          <div className="bm-kpi-item" style={{ display: "flex", alignItems: "center" }}>
+            <Button type="primary" onClick={() => navigate("/quan-tri")}>
+              Mở trang Quản trị Hệ thống
+            </Button>
+          </div>
         </div>
-        <div className="bm-kpi-item">
-          <Statistic
-            title={isKeToan ? "Tổng đã thu" : "Nhân khẩu đang cư trú"}
-            value={isKeToan ? formatVND(b?.total_paid ?? 0) : d?.active_total ?? 0}
-          />
+      ) : (
+        <div className="bm-kpi-grid">
+          <div className="bm-kpi-item">
+            <Statistic
+              title={isKeToan ? "Tổng phải thu (toàn kỳ)" : "Hộ khẩu hiệu lực"}
+              value={isKeToan ? formatVND(b?.total_due ?? 0) : d?.active_households ?? 0}
+              suffix={!isKeToan && d ? `/ ${d.total_apartments} căn` : undefined}
+            />
+          </div>
+          <div className="bm-kpi-item">
+            <Statistic
+              title={isKeToan ? "Tổng đã thu" : "Nhân khẩu đang cư trú"}
+              value={isKeToan ? formatVND(b?.total_paid ?? 0) : d?.active_total ?? 0}
+            />
+          </div>
+          <div className="bm-kpi-item">
+            <Statistic
+              title={isKeToan ? "Công nợ còn lại" : "Tạm trú / Tạm vắng hiệu lực"}
+              value={
+                isKeToan
+                  ? formatVND(b?.total_remaining ?? 0)
+                  : `${d?.active_temp_residence ?? 0} / ${d?.active_temp_absence ?? 0}`
+              }
+            />
+          </div>
+          <div className="bm-kpi-item">
+            <Statistic
+              title={isKeToan ? "Tỷ lệ thu hoàn thành" : "Hồ sơ sắp hết hạn (≤ 7 ngày)"}
+              value={
+                isKeToan ? `${b?.collection_rate_pct ?? 0}%` : d?.expiring_soon_temp ?? 0
+              }
+            />
+          </div>
         </div>
-        <div className="bm-kpi-item">
-          <Statistic
-            title={
-              isKeToan
-                ? "Công nợ còn lại"
-                : isToTruong
-                  ? "Tạm trú / Tạm vắng hiệu lực"
-                  : "Phải thu đợt hiện tại"
-            }
-            value={
-              isKeToan
-                ? formatVND(b?.total_remaining ?? 0)
-                : isToTruong
-                  ? `${d?.active_temp_residence ?? 0} / ${d?.active_temp_absence ?? 0}`
-                  : formatVND(0)
-            }
-          />
-        </div>
-        <div className="bm-kpi-item">
-          <Statistic
-            title={
-              isKeToan
-                ? "Tỷ lệ thu hoàn thành"
-                : isToTruong
-                  ? "Hồ sơ sắp hết hạn (≤ 7 ngày)"
-                  : "Đã thu đợt hiện tại"
-            }
-            value={
-              isKeToan
-                ? `${b?.collection_rate_pct ?? 0}%`
-                : isToTruong
-                  ? d?.expiring_soon_temp ?? 0
-                  : formatVND(0)
-            }
-          />
-        </div>
-      </div>
+      )}
 
       {isToTruong && d && (
         <div className="bm-stats-grid">
           <div className="bm-stats-section">
-            <Typography.Text strong>Theo trạng thái cư trú (UC15)</Typography.Text>
+            <Typography.Text strong>Theo trạng thái cư trú</Typography.Text>
             {Object.entries(d.by_status).map(([key, count]) => (
               <div className="bm-stats-row" key={key}>
                 <span>{RESIDENT_STATUS_LABELS[key]?.label ?? key}</span>
@@ -181,7 +200,7 @@ export function DashboardPage() {
         <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 24, marginTop: 24 }}>
           <div>
             <Typography.Title level={2} style={{ fontSize: 16 }}>
-              Tình hình thu phí theo Đợt (UC14)
+              Tình hình thu phí theo Đợt
             </Typography.Title>
             <Table
               size="small"

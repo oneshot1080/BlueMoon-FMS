@@ -29,6 +29,7 @@ import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
 import {
+  SERVICE_TYPE_LABELS,
   downloadAuthenticatedBlob,
   formatDateVN,
   getApiErrorMessage,
@@ -80,6 +81,7 @@ export function VehiclesAndMetersTab() {
   const [meterKy, setMeterKy] = useState("");
   const [meterModalOpen, setMeterModalOpen] = useState(false);
   const [meterForm] = Form.useForm();
+  const watchMeterService = Form.useWatch("loai_dich_vu", meterForm) ?? "DIEN";
 
   const [importKind, setImportKind] = useState<"vehicles" | "meters" | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -195,7 +197,7 @@ export function VehiclesAndMetersTab() {
       {/* Section 1: Phương tiện (UC11) */}
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 12 }}>
         <Typography.Title level={2} style={{ margin: 0, fontSize: 17 }}>
-          Quản lý Phương tiện gửi xe (UC11)
+          Quản lý Phương tiện gửi xe
         </Typography.Title>
         <Space>
           <Button
@@ -206,7 +208,7 @@ export function VehiclesAndMetersTab() {
               setImportReport(null);
             }}
           >
-            Import Excel Xe
+            Nhập từ Excel
           </Button>
           <Button type="primary" icon={<CarOutlined />} onClick={() => setVehModalOpen(true)}>
             Đăng ký xe mới
@@ -269,7 +271,7 @@ export function VehiclesAndMetersTab() {
       {/* Section 2: Chỉ số Điện / Nước / Internet (UC12) */}
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 12 }}>
         <Typography.Title level={2} style={{ margin: 0, fontSize: 17 }}>
-          Chỉ số Điện, Nước &amp; Gói Internet (UC12)
+          Chỉ số Điện, Nước &amp; Gói Internet
         </Typography.Title>
         <Space>
           <Button
@@ -278,7 +280,7 @@ export function VehiclesAndMetersTab() {
               void downloadAuthenticatedBlob("/chi-so/template", "Mau_ChiSo_DienNuocInternet.xlsx")
             }
           >
-            Tải mẫu Chỉ số
+            Tải file mẫu
           </Button>
           <Button
             icon={<UploadOutlined />}
@@ -288,7 +290,7 @@ export function VehiclesAndMetersTab() {
               setImportReport(null);
             }}
           >
-            Import Excel Chỉ số
+            Nhập từ Excel
           </Button>
           <Button
             type="primary"
@@ -316,7 +318,11 @@ export function VehiclesAndMetersTab() {
         columns={[
           { title: "Căn hộ", dataIndex: "ma_can_ho" },
           { title: "Kỳ tháng", dataIndex: "ky_thang" },
-          { title: "Dịch vụ", dataIndex: "loai_dich_vu" },
+          {
+            title: "Dịch vụ",
+            dataIndex: "loai_dich_vu",
+            render: (v: string) => SERVICE_TYPE_LABELS[v] ?? v,
+          },
           { title: "Chỉ số cũ", dataIndex: "chi_so_cu" },
           { title: "Chỉ số mới", dataIndex: "chi_so_moi" },
           { title: "Tiêu thụ", dataIndex: "tieu_thu" },
@@ -326,7 +332,7 @@ export function VehiclesAndMetersTab() {
 
       {/* Modal Đăng ký xe */}
       <Modal
-        title="Đăng ký phương tiện mới (UC11)"
+        title="Đăng ký phương tiện mới"
         open={vehModalOpen}
         onCancel={() => setVehModalOpen(false)}
         onOk={() => vehForm.submit()}
@@ -368,7 +374,7 @@ export function VehiclesAndMetersTab() {
 
       {/* Modal Nhập chỉ số lẻ */}
       <Modal
-        title="Nhập / Cập nhật chỉ số dịch vụ (UC12)"
+        title="Nhập / Cập nhật chỉ số dịch vụ"
         open={meterModalOpen}
         onCancel={() => setMeterModalOpen(false)}
         onOk={() => meterForm.submit()}
@@ -396,8 +402,8 @@ export function VehiclesAndMetersTab() {
             />
           </Form.Item>
           <Space style={{ width: "100%" }} size={12}>
-            <Form.Item label="Kỳ tháng (YYYY-MM)" name="ky_thang" rules={[{ required: true }]}>
-              <Input placeholder="2026-11" />
+            <Form.Item label="Kỳ tháng" name="ky_thang" rules={[{ required: true }]}>
+              <Input placeholder="VD: 2026-11" />
             </Form.Item>
             <Form.Item label="Dịch vụ" name="loai_dich_vu" rules={[{ required: true }]}>
               <Select
@@ -410,23 +416,26 @@ export function VehiclesAndMetersTab() {
               />
             </Form.Item>
           </Space>
-          <Space style={{ width: "100%" }} size={12}>
-            <Form.Item label="Chỉ số cũ" name="chi_so_cu" rules={[{ required: true }]}>
-              <InputNumber min={0} />
+          {watchMeterService === "INTERNET" ? (
+            <Form.Item label="Tên gói Internet" name="ghi_chu_goi">
+              <Input placeholder="VD: Gói tốc độ cao 100Mbps" />
             </Form.Item>
-            <Form.Item label="Chỉ số mới" name="chi_so_moi" rules={[{ required: true }]}>
-              <InputNumber min={0} />
-            </Form.Item>
-          </Space>
-          <Form.Item label="Tên gói Internet (nếu là INTERNET)" name="ghi_chu_goi">
-            <Input placeholder="FPT_GIGA" />
-          </Form.Item>
+          ) : (
+            <Space style={{ width: "100%" }} size={12}>
+              <Form.Item label="Chỉ số cũ" name="chi_so_cu" rules={[{ required: true }]}>
+                <InputNumber min={0} />
+              </Form.Item>
+              <Form.Item label="Chỉ số mới" name="chi_so_moi" rules={[{ required: true }]}>
+                <InputNumber min={0} />
+              </Form.Item>
+            </Space>
+          )}
         </Form>
       </Modal>
 
-      {/* Modal Import Excel Xe / Chỉ số */}
+      {/* Modal Nhập Excel Xe / Chỉ số */}
       <Modal
-        title={importKind === "vehicles" ? "Import Phương tiện từ Excel" : "Import Chỉ số từ Excel"}
+        title={importKind === "vehicles" ? "Nhập phương tiện từ Excel" : "Nhập chỉ số từ Excel"}
         open={importKind !== null}
         onCancel={() => setImportKind(null)}
         footer={null}
@@ -453,7 +462,7 @@ export function VehiclesAndMetersTab() {
             loading={importMut.isPending}
             onClick={() => importFile && importMut.mutate({ file: importFile, dryRun: true })}
           >
-            Kiểm tra thử (Dry-run)
+            Kiểm tra dữ liệu trước
           </Button>
           <Button
             type="primary"
@@ -461,7 +470,7 @@ export function VehiclesAndMetersTab() {
             loading={importMut.isPending}
             onClick={() => importFile && importMut.mutate({ file: importFile, dryRun: false })}
           >
-            Xác nhận Import
+            Xác nhận nhập dữ liệu
           </Button>
         </Space>
 
@@ -473,9 +482,9 @@ export function VehiclesAndMetersTab() {
               style={{ marginBottom: 12 }}
               message={
                 importReport.committed
-                  ? `Đã import thành công ${importReport.imported_count} dòng.`
+                  ? `Đã nhập thành công ${importReport.imported_count} dòng.`
                   : importReport.errors.length === 0
-                    ? `Hợp lệ ${importReport.imported_count}/${importReport.total_rows} dòng (chế độ Dry-run).`
+                    ? `Hợp lệ ${importReport.imported_count}/${importReport.total_rows} dòng (chưa lưu vào hệ thống).`
                     : `Phát hiện ${importReport.errors.length} lỗi.`
               }
             />

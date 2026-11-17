@@ -40,7 +40,7 @@ export function PrintableReceiptModal({
       open={receipt !== null}
       onCancel={onClose}
       width={700}
-      title="Phiếu thu Tiền phí Chung cư (UC10)"
+      title="Phiếu thu Tiền phí Chung cư"
       footer={[
         <Button key="close" onClick={onClose}>
           Đóng

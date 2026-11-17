@@ -37,6 +37,8 @@ import { useState } from "react";
 
 import { apiClient } from "../../app/apiClient";
 import {
+  CALC_METHOD_LABELS,
+  REMINDER_STATUS_LABELS,
   downloadAuthenticatedBlob,
   formatDateVN,
   formatVND,
@@ -288,7 +290,7 @@ export function BillingPage() {
         setOpeningDebtMsg(`Đã tạo đợt Công nợ tồn đầu kỳ với ${r.imported_count} hộ.`);
         void qc.invalidateQueries({ queryKey: ["dot-thu"] });
       } else {
-        setOpeningDebtMsg(`Kiểm tra hợp lệ ${r.imported_count} hộ tồn đầu kỳ (Dry-run).`);
+        setOpeningDebtMsg(`Kiểm tra hợp lệ ${r.imported_count} hộ tồn đầu kỳ (chưa lưu vào hệ thống).`);
       }
     },
     onError: (e) => message.error(getApiErrorMessage(e, "Không thể import tồn đầu kỳ.")),
@@ -434,7 +436,7 @@ export function BillingPage() {
   return (
     <div>
       <Typography.Title level={1} className="bm-page-title">
-        Quản lý Thu phí, Công nợ &amp; Phiếu thu (SC06 – SC08)
+        Quản lý Thu phí, Công nợ &amp; Phiếu thu
       </Typography.Title>
 
       <Tabs
@@ -443,7 +445,7 @@ export function BillingPage() {
         items={[
           {
             key: "fees",
-            label: "Khoản thu & Bảng giá (SC06)",
+            label: "Khoản thu & Bảng giá",
             children: (
               <>
                 <Space style={{ marginBottom: 16 }}>
@@ -461,7 +463,7 @@ export function BillingPage() {
                       setFeeModalOpen(true);
                     }}
                   >
-                    Tạo khoản thu mới (UC08)
+                    Tạo khoản thu mới
                   </Button>
                 </Space>
 
@@ -481,7 +483,11 @@ export function BillingPage() {
                         </Tag>
                       ),
                     },
-                    { title: "Cách tính", dataIndex: "cach_tinh" },
+                    {
+                      title: "Cách tính",
+                      dataIndex: "cach_tinh",
+                      render: (v: string) => CALC_METHOD_LABELS[v] ?? v,
+                    },
                     {
                       title: "Đơn giá mặc định",
                       dataIndex: "don_gia_mac_dinh",
@@ -527,7 +533,7 @@ export function BillingPage() {
           },
           {
             key: "periods",
-            label: "Đợt thu gộp & Công nợ (SC07)",
+            label: "Đợt thu & Công nợ",
             children: (
               <>
                 <Space wrap style={{ marginBottom: 16 }}>
@@ -539,7 +545,7 @@ export function BillingPage() {
                       setDotModalOpen(true);
                     }}
                   >
-                    Mở đợt thu mới (UC09)
+                    Mở đợt thu mới
                   </Button>
                   <Button
                     icon={<UploadOutlined />}
@@ -549,7 +555,7 @@ export function BillingPage() {
                       setOpeningDebtOpen(true);
                     }}
                   >
-                    Import Tồn đầu kỳ (UC20)
+                    Nhập tồn đầu kỳ
                   </Button>
                   <Button
                     icon={<DownloadOutlined />}
@@ -560,7 +566,7 @@ export function BillingPage() {
                       )
                     }
                   >
-                    Xuất Excel (UC16)
+                    Xuất Excel
                   </Button>
                   <Button
                     icon={<DownloadOutlined />}
@@ -571,7 +577,7 @@ export function BillingPage() {
                       )
                     }
                   >
-                    Xuất PDF (UC16)
+                    Xuất PDF
                   </Button>
                 </Space>
 
@@ -606,7 +612,7 @@ export function BillingPage() {
                             icon={<EyeOutlined />}
                             onClick={() => setSelectedDotId(row.id)}
                           >
-                            Snapshot &amp; Công nợ
+                            Chi tiết &amp; Công nợ
                           </Button>
                           {row.trang_thai === "DANG_THU" && (
                             <>
@@ -637,7 +643,7 @@ export function BillingPage() {
           },
           {
             key: "receipts",
-            label: "Thu tiền, In & Hủy phiếu (SC08)",
+            label: "Thu tiền & Phiếu thu",
             children: (
               <>
                 <div
@@ -650,7 +656,7 @@ export function BillingPage() {
                   }}
                 >
                   <Typography.Title level={2} style={{ marginTop: 0, fontSize: 17 }}>
-                    Ghi nhận nộp tiền (UC10)
+                    Ghi nhận nộp tiền
                   </Typography.Title>
 
                   <Space wrap style={{ marginBottom: 16 }}>
@@ -724,13 +730,27 @@ export function BillingPage() {
                         initialValues={{ hinh_thuc_nop: "TIEN_MAT", so_tien_nop_bat_buoc: 0 }}
                         onFinish={(v) => createReceiptMut.mutate(v)}
                       >
-                        <Form.Item label="Thu bắt buộc (VNĐ)" name="so_tien_nop_bat_buoc">
+                        <Form.Item label="Số tiền thu (VNĐ)" name="so_tien_nop_bat_buoc">
                           <InputNumber
                             min={0}
                             max={householdDebtQuery.data.total_remaining}
                             style={{ width: 180 }}
                           />
                         </Form.Item>
+                        {householdDebtQuery.data.total_remaining > 0 && (
+                          <Form.Item>
+                            <Button
+                              onClick={() =>
+                                payForm.setFieldValue(
+                                  "so_tien_nop_bat_buoc",
+                                  householdDebtQuery.data.total_remaining
+                                )
+                              }
+                            >
+                              Thu đủ
+                            </Button>
+                          </Form.Item>
+                        )}
                         <Form.Item label="Hình thức" name="hinh_thuc_nop">
                           <Select
                             style={{ width: 150 }}
@@ -766,7 +786,7 @@ export function BillingPage() {
                 </div>
 
                 <Typography.Title level={2} style={{ fontSize: 17 }}>
-                  Lịch sử Phiếu thu (UC10 / UC19)
+                  Lịch sử Phiếu thu
                 </Typography.Title>
                 <Table<PhieuThuSummary>
                   rowKey="id"
@@ -829,15 +849,15 @@ export function BillingPage() {
           },
           {
             key: "vehicles-meters",
-            label: "Phương tiện & Chỉ số (SC09)",
+            label: "Phương tiện & Chỉ số",
             children: <VehiclesAndMetersTab />,
           },
         ]}
       />
 
-      {/* Modal Tạo / Sửa Khoản thu (SC06) */}
+      {/* Modal Tạo / Sửa Khoản thu */}
       <Modal
-        title={editingFee ? `Cập nhật ${editingFee.ten_khoan_thu}` : "Tạo khoản thu mới (UC08)"}
+        title={editingFee ? `Cập nhật ${editingFee.ten_khoan_thu}` : "Tạo khoản thu mới"}
         open={feeModalOpen}
         width={640}
         onCancel={() => {
@@ -935,9 +955,9 @@ export function BillingPage() {
         </Form>
       </Modal>
 
-      {/* Modal Mở đợt thu mới (SC07) */}
+      {/* Modal Mở đợt thu mới */}
       <Modal
-        title="Mở đợt thu gộp khoản mới (UC09)"
+        title="Mở đợt thu mới"
         open={dotModalOpen}
         onCancel={() => setDotModalOpen(false)}
         onOk={() => dotForm.submit()}
@@ -947,8 +967,8 @@ export function BillingPage() {
           <Form.Item label="Tên đợt thu" name="ten_dot" rules={[{ required: true }]}>
             <Input placeholder="Đợt thu tháng 11/2026" />
           </Form.Item>
-          <Form.Item label="Kỳ tháng (YYYY-MM, tùy chọn)" name="ky_thang">
-            <Input placeholder="2026-11" />
+          <Form.Item label="Kỳ tháng (tùy chọn)" name="ky_thang">
+            <Input placeholder="VD: 2026-11" />
           </Form.Item>
           <Form.Item label="Ngày bắt đầu – Hạn nộp" name="range" rules={[{ required: true }]}>
             <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: "100%" }} />
@@ -992,7 +1012,7 @@ export function BillingPage() {
             </Descriptions>
 
             <Typography.Title level={3} style={{ fontSize: 15 }}>
-              Snapshot đơn giá áp dụng (BR07)
+              Đơn giá áp dụng trong đợt
             </Typography.Title>
             <Table
               size="small"
@@ -1002,9 +1022,17 @@ export function BillingPage() {
               dataSource={periodDetailQuery.data.items}
               columns={[
                 { title: "Khoản thu", dataIndex: "ten_khoan_thu" },
-                { title: "Loại", dataIndex: "loai" },
-                { title: "Cách tính", dataIndex: "cach_tinh" },
-                { title: "Đơn giá snapshot", dataIndex: "don_gia_ap_dung", render: formatVND },
+                {
+                  title: "Loại",
+                  dataIndex: "loai",
+                  render: (v: string) => (v === "BAT_BUOC" ? "Bắt buộc" : "Tự nguyện"),
+                },
+                {
+                  title: "Cách tính",
+                  dataIndex: "cach_tinh",
+                  render: (v: string) => CALC_METHOD_LABELS[v] ?? v,
+                },
+                { title: "Đơn giá áp dụng", dataIndex: "don_gia_ap_dung", render: formatVND },
               ]}
             />
 
@@ -1048,9 +1076,9 @@ export function BillingPage() {
         )}
       </Drawer>
 
-      {/* Modal Hủy phiếu thu (UC19) */}
+      {/* Modal Hủy phiếu thu */}
       <Modal
-        title={`Hủy phiếu thu ${cancelTarget?.ma_phieu_thu ?? ""} (UC19)`}
+        title={`Hủy phiếu thu ${cancelTarget?.ma_phieu_thu ?? ""}`}
         open={cancelTarget !== null}
         onCancel={() => setCancelTarget(null)}
         onOk={() => cancelForm.submit()}
@@ -1075,9 +1103,9 @@ export function BillingPage() {
 
       <PrintableReceiptModal receipt={printReceipt} onClose={() => setPrintReceipt(null)} />
 
-      {/* Modal Outbox Nhắc nợ (UC13) */}
+      {/* Modal Nhắc nợ Email */}
       <Modal
-        title={`Nhắc nợ Email – ${reminderDot?.ten_dot ?? ""} (UC13 / BR08)`}
+        title={`Nhắc nợ Email – ${reminderDot?.ten_dot ?? ""}`}
         open={reminderDot !== null}
         width={680}
         onCancel={() => setReminderDot(null)}
@@ -1105,15 +1133,22 @@ export function BillingPage() {
           columns={[
             { title: "Email nhận", dataIndex: "email_nhan" },
             { title: "Số nợ nhắc", dataIndex: "tong_no_nhac", render: formatVND },
-            { title: "Trạng thái", dataIndex: "trang_thai" },
+            {
+              title: "Trạng thái",
+              dataIndex: "trang_thai",
+              render: (v: string) => {
+                const info = REMINDER_STATUS_LABELS[v] ?? { label: v, color: "default" };
+                return <Tag color={info.color}>{info.label}</Tag>;
+              },
+            },
             { title: "Thời điểm", dataIndex: "thoi_diem_gui", render: formatDateVN },
           ]}
         />
       </Modal>
 
-      {/* Modal Import Tồn đầu kỳ (UC20) */}
+      {/* Modal Nhập Tồn đầu kỳ */}
       <Modal
-        title="Import Công nợ tồn đầu kỳ trước Go-live (UC20)"
+        title="Nhập công nợ tồn đầu kỳ từ Excel"
         open={openingDebtOpen}
         onCancel={() => setOpeningDebtOpen(false)}
         footer={null}
@@ -1127,7 +1162,7 @@ export function BillingPage() {
             return false;
           }}
         >
-          <Button icon={<UploadOutlined />}>Chọn tệp 03_CongNo_TonDauKy.xlsx</Button>
+          <Button icon={<UploadOutlined />}>Chọn tệp Excel tồn đầu kỳ</Button>
         </Upload>
         <Space style={{ marginTop: 16, marginBottom: 12 }}>
           <Button
@@ -1137,7 +1172,7 @@ export function BillingPage() {
               openingDebtFile && openingDebtMut.mutate({ file: openingDebtFile, dryRun: true })
             }
           >
-            Kiểm tra thử (Dry-run)
+            Kiểm tra dữ liệu trước
           </Button>
           <Button
             type="primary"
