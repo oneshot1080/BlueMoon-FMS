@@ -12,6 +12,12 @@ class SQLAlchemyUnitOfWork(UnitOfWorkPort):
         self._session_factory = session_factory
         self.session: Session | None = None
 
+    @property
+    def active_session(self) -> Session:
+        if self.session is None:
+            raise RuntimeError("UnitOfWork chưa được mở trong khối 'with uow:'.")
+        return self.session
+
     def __enter__(self) -> "SQLAlchemyUnitOfWork":
         self.session = self._session_factory()
         return self

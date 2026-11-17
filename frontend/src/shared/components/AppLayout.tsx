@@ -3,25 +3,64 @@ import {
   DashboardOutlined,
   DollarOutlined,
   HomeOutlined,
+  KeyOutlined,
+  LogoutOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { Layout, Menu, Typography } from "antd";
-import type { ReactNode } from "react";
+import { Button, Form, Input, Layout, Menu, Modal, Space, Tag, Typography, message } from "antd";
+import axios from "axios";
+import { useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { apiClient } from "../../app/apiClient";
+import { useAuth } from "../../app/authContext";
+
 const { Header, Sider, Content } = Layout;
+
+const ROLE_LABELS: Record<string, { text: string; color: string }> = {
+  ADMIN: { text: "Quản trị viên", color: "purple" },
+  TO_TRUONG: { text: "Tổ trưởng dân phố", color: "blue" },
+  KE_TOAN: { text: "Kế toán BQT", color: "green" },
+};
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, logout } = useAuth();
+  const [pwdOpen, setPwdOpen] = useState(false);
+  const [pwdForm] = Form.useForm();
 
   const items = [
     { key: "/", icon: <DashboardOutlined />, label: "Tổng quan (SC02)" },
-    { key: "/ho-khau", icon: <HomeOutlined />, label: "Hộ khẩu & Căn hộ (SC03)" },
-    { key: "/tam-tru-vang", icon: <TeamOutlined />, label: "Tạm trú / Tạm vắng (SC05)" },
-    { key: "/thu-phi", icon: <DollarOutlined />, label: "Thu phí & Phiếu thu (SC08)" },
-    { key: "/quan-tri", icon: <AuditOutlined />, label: "Quản trị & Audit (SC12)" },
+    ...(user?.vai_tro === "TO_TRUONG" || user?.vai_tro === "KE_TOAN"
+      ? [{ key: "/ho-khau", icon: <HomeOutlined />, label: "Hộ khẩu & Căn hộ (SC03)" }]
+      : []),
+    ...(user?.vai_tro === "TO_TRUONG"
+      ? [{ key: "/tam-tru-vang", icon: <TeamOutlined />, label: "Tạm trú / Tạm vắng (SC05)" }]
+      : []),
+    ...(user?.vai_tro === "KE_TOAN"
+      ? [{ key: "/thu-phi", icon: <DollarOutlined />, label: "Thu phí & Phiếu thu (SC08)" }]
+      : []),
+    ...(user?.vai_tro === "ADMIN"
+      ? [{ key: "/quan-tri", icon: <AuditOutlined />, label: "Quản trị & Audit (SC12)" }]
+      : []),
   ];
+
+  const roleBadge = user ? ROLE_LABELS[user.vai_tro] ?? { text: user.vai_tro, color: "default" } : null;
+
+  const handleChangePassword = async (values: { old_password: string; new_password: string }) => {
+    try {
+      await apiClient.post("/auth/change-password", values);
+      message.success("Đổi mật khẩu thành công. Vui lòng đăng nhập lại.");
+      setPwdOpen(false);
+      pwdForm.resetFields();
+      await logout();
+      navigate("/login");
+    } catch (err) {
+      const detail = axios.isAxiosError(err) ? err.response?.data?.detail : null;
+      message.error(detail ? String(detail) : "Không thể đổi mật khẩu.");
+    }
+  };
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
@@ -38,15 +77,72 @@ export function AppLayout({ children }: { children: ReactNode }) {
         />
       </Sider>
       <Layout>
-        <Header style={{ background: "#fff", padding: "0 24px", borderBottom: "1px solid #f0f0f0" }}>
-          <Typography.Title level={5} style={{ margin: "18px 0" }}>
-            Hệ thống Quản lý Thu phí &amp; Dân cư Chung cư BlueMoon
+        <Header
+          style={{
+            background: "#fff",
+            padding: "0 24px",
+            borderBottom: "1px solid #f0f0f0",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Typography.Title level={5} style={{ margin: 0 }}>
+            Quản lý Thu phí &amp; Dân cư Chung cư BlueMoon
           </Typography.Title>
+          <Space>
+            {user && (
+              <>
+                <Typography.Text strong>{user.ho_ten}</Typography.Text>
+                {roleBadge && <Tag color={roleBadge.color}>{roleBadge.text}</Tag>}
+                <Button icon={<KeyOutlined />} size="small" onClick={() => setPwdOpen(true)}>
+                  Đổi mật khẩu
+                </Button>
+                <Button
+                  icon={<LogoutOutlined />}
+                  size="small"
+                  danger
+                  onClick={async () => {
+                    await logout();
+                    navigate("/login");
+                  }}
+                >
+                  Đăng xuất
+                </Button>
+              </>
+            )}
+          </Space>
         </Header>
         <Content style={{ margin: 24, padding: 24, background: "#fff", borderRadius: 8 }}>
           {children}
         </Content>
       </Layout>
+
+      <Modal
+        title="Đổi mật khẩu (UC02)"
+        open={pwdOpen}
+        onCancel={() => setPwdOpen(false)}
+        onOk={() => pwdForm.submit()}
+        okText="Xác nhận đổi"
+        cancelText="Hủy"
+      >
+        <Form form={pwdForm} layout="vertical" onFinish={handleChangePassword}>
+          <Form.Item
+            label="Mật khẩu hiện tại"
+            name="old_password"
+            rules={[{ required: true, message: "Nhập mật khẩu hiện tại." }]}
+          >
+            <Input.Password />
+          </Form.Item>
+          <Form.Item
+            label="Mật khẩu mới (>= 8 ký tự, gồm chữ hoa, thường, số)"
+            name="new_password"
+            rules={[{ required: true, min: 8, message: "Tối thiểu 8 ký tự." }]}
+          >
+            <Input.Password />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Layout>
   );
 }

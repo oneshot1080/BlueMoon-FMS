@@ -12,6 +12,11 @@ class ValidationError(DomainException):
         super().__init__(message, status_code=422)
 
 
+class UnauthorizedError(DomainException):
+    def __init__(self, message: str = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.") -> None:
+        super().__init__(message, status_code=401)
+
+
 class ForbiddenError(DomainException):
     def __init__(self, message: str = "Bạn không có quyền thực hiện thao tác này.") -> None:
         super().__init__(message, status_code=403)

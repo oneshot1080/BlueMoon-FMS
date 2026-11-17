@@ -7,6 +7,9 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from app.config.settings import Settings
+from app.modules.audit.adapters.inbound.router import router as audit_router
+from app.modules.identity.adapters.inbound.router import router as identity_router
+from app.modules.residence.adapters.inbound.router import router as residence_router
 from app.shared.adapters.logging.loki_json import configure_json_logging
 from app.shared.domain.exceptions import DomainException
 
@@ -28,7 +31,7 @@ settings = Settings()
 
 app = FastAPI(
     title="BlueMoon-FMS API",
-    version="0.1.0",
+    version="0.2.0",
     description="Hệ thống Quản lý Thu phí Chung cư BlueMoon (Modular Hexagonal Monolith)",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
@@ -60,6 +63,11 @@ async def observability_middleware(request: Request, call_next):
 @app.exception_handler(DomainException)
 async def domain_exception_handler(_: Request, exc: DomainException) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+
+
+app.include_router(identity_router)
+app.include_router(audit_router)
+app.include_router(residence_router)
 
 
 @app.get("/api/v1/health", tags=["System"])

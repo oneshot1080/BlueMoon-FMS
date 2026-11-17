@@ -1,6 +1,12 @@
+import re
 from datetime import UTC, datetime, timedelta
 
-from app.shared.domain.exceptions import ForbiddenError
+from app.shared.domain.exceptions import ForbiddenError, ValidationError
+
+VALID_ROLES = frozenset({"ADMIN", "TO_TRUONG", "KE_TOAN"})
+_UPPER_RE = re.compile(r"[A-Z]")
+_LOWER_RE = re.compile(r"[a-z]")
+_DIGIT_RE = re.compile(r"\d")
 
 
 def is_session_valid(
@@ -33,3 +39,13 @@ def check_login_lockout(*, locked_until: datetime | None, now: datetime | None =
     current = now or datetime.now(UTC)
     if locked_until is not None and current < locked_until:
         raise ForbiddenError("Tài khoản tạm khóa 15 phút do đăng nhập sai quá 5 lần.")
+
+
+def validate_password_strength(password: str) -> None:
+    """Enforce strong password rules for UC02 and UC03."""
+    if len(password) < 8:
+        raise ValidationError("Mật khẩu phải có ít nhất 8 ký tự.")
+    if not (
+        _UPPER_RE.search(password) and _LOWER_RE.search(password) and _DIGIT_RE.search(password)
+    ):
+        raise ValidationError("Mật khẩu phải bao gồm chữ hoa, chữ thường và chữ số.")
