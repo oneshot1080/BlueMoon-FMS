@@ -80,12 +80,50 @@ input::placeholder {
   padding-top: 12px;
 }
 
-.bm-stats-row {
+  .bm-stats-row {
   display: flex;
   justify-content: space-between;
   padding: 6px 0;
   border-bottom: 1px solid #f1f5f9;
   font-size: 14px;
+}
+
+.bm-print-receipt {
+  padding: 16px;
+  color: #0f172a;
+}
+
+.bm-print-header {
+  text-align: center;
+  border-bottom: 2px solid #1f4e79;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.bm-print-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 32px;
+  text-align: center;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .bm-print-receipt,
+  .bm-print-receipt * {
+    visibility: visible;
+  }
+
+  .bm-print-receipt {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    padding: 24px;
+    z-index: 9999;
+  }
 }
 
 @media (max-width: 960px) {

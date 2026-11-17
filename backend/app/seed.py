@@ -51,6 +51,7 @@ DEFAULT_CASBIN_POLICIES: list[tuple[str, str, str]] = [
     ("KE_TOAN", "/api/v1/cong-no/*", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu", "POST"),
+    ("KE_TOAN", "/api/v1/phieu-thu/*", "GET"),
     ("KE_TOAN", "/api/v1/phieu-thu/*", "POST"),
     ("KE_TOAN", "/api/v1/thong-ke/thu-phi", "GET"),
 ]
