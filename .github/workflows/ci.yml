@@ -1,0 +1,47 @@
+name: CI (Backend & Frontend)
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  backend:
+    name: Backend Lint & Unit Tests (Python 3.12)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - name: Install dependencies
+        run: uv sync --dev
+      - name: Ruff lint & format check
+        run: uv run ruff check app tests
+      - name: Pytest unit tests (domain & application >= 70% coverage)
+        run: uv run pytest tests/unit --cov=app/shared/domain --cov=app/modules --cov-report=term-missing
+
+  frontend:
+    name: Frontend Typecheck & Build (React 18 + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+      - name: Build production bundle
+        run: npm run build

@@ -1,0 +1,187 @@
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+    container_name: bluemoon_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      grafana:
+        condition: service_started
+    networks:
+      - edge_net
+      - internal_net
+    mem_limit: 128m
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bluemoon_api
+    restart: always
+    env_file:
+      - .env
+    secrets:
+      - cccd_enc_key
+      - cccd_hmac_key
+      - jwt_secret
+      - db_password
+      - smtp_password
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal_net
+      - data_net
+    mem_limit: 640m
+
+  db:
+    image: postgres:16-alpine
+    container_name: bluemoon_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bluemoon_fms}
+      POSTGRES_USER: ${POSTGRES_USER:-bluemoon_app}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      TZ: Asia/Ho_Chi_Minh
+    secrets:
+      - db_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "work_mem=8MB"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bluemoon_app} -d ${POSTGRES_DB:-bluemoon_fms}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - data_net
+    mem_limit: 768m
+
+  loki:
+    image: grafana/loki:3.2.0
+    container_name: bluemoon_loki
+    restart: always
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./infra/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - internal_net
+    mem_limit: 384m
+
+  promtail:
+    image: grafana/promtail:3.2.0
+    container_name: bluemoon_promtail
+    restart: always
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./infra/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - internal_net
+    mem_limit: 64m
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: bluemoon_prometheus
+    restart: always
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - internal_net
+    mem_limit: 320m
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: bluemoon_pg_exporter
+    restart: always
+    environment:
+      DATA_SOURCE_URI: "db:5432/${POSTGRES_DB:-bluemoon_fms}?sslmode=disable"
+      DATA_SOURCE_USER: "${POSTGRES_USER:-bluemoon_app}"
+      DATA_SOURCE_PASS_FILE: "/run/secrets/db_password"
+    secrets:
+      - db_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal_net
+      - data_net
+    mem_limit: 48m
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: bluemoon_grafana
+    restart: always
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    secrets:
+      - grafana_admin_password
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - internal_net
+    mem_limit: 256m
+
+secrets:
+  cccd_enc_key:
+    file: ${SECRETS_DIR:-./secrets}/cccd_enc_key
+  cccd_hmac_key:
+    file: ${SECRETS_DIR:-./secrets}/cccd_hmac_key
+  jwt_secret:
+    file: ${SECRETS_DIR:-./secrets}/jwt_secret
+  db_password:
+    file: ${SECRETS_DIR:-./secrets}/db_password
+  smtp_password:
+    file: ${SECRETS_DIR:-./secrets}/smtp_password
+  grafana_admin_password:
+    file: ${SECRETS_DIR:-./secrets}/grafana_admin_password
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  pg_data:
+  loki_data:
+  prometheus_data:
+  grafana_data:

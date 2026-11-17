@@ -1,0 +1,38 @@
+# Secrets & Environment (Tuyệt đối không commit)
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+*.age
+*.gpg
+
+# Dữ liệu thật & Sao lưu
+*.dump
+*.sql
+*.sql.gz
+*.sql.gz.age
+data/real_cccd/
+*.xlsx
+!templates/*.xlsx
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend / Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS / IDE / Scratch / Local Agent Skills
+.DS_Store
+*.log
+/scratch/
+.agents/
