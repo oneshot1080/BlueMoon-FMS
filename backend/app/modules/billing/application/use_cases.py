@@ -549,11 +549,19 @@ class BillingUseCases:
         if hinh_thuc_nop not in VALID_PAYMENT_METHODS:
             raise ValidationError("Hình thức nộp phải là TIEN_MAT hoặc CHUYEN_KHOAN.")
         clean_idem = idempotency_key.strip() if idempotency_key else None
+        if clean_idem == "":
+            clean_idem = None
+        if clean_idem and len(clean_idem) > 64:
+            raise ValidationError("Idempotency-Key không được vượt quá 64 ký tự.")
 
         with self._uow:
             if clean_idem:
                 existing = self._phieu_thu.get_by_idempotency_key(clean_idem)
                 if existing is not None:
+                    if existing.ho_khau_id != ho_khau_id or existing.dot_thu_id != dot_thu_id:
+                        raise ConflictError(
+                            "Idempotency-Key đã được sử dụng cho giao dịch/hộ khẩu khác."
+                        )
                     return existing
 
             dot = self._dot_thu.get_by_id(dot_thu_id)

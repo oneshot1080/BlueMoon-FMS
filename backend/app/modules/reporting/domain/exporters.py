@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from xml.sax.saxutils import escape as _xml_escape
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -10,6 +11,18 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_excel_text(value: str | None) -> str:
+    """Neutralize spreadsheet formula injection (CWE-1236) for exported text cells."""
+    if not value:
+        return ""
+    text = str(value)
+    if text.startswith(_FORMULA_PREFIXES):
+        return f"'{text}"
+    return text
 
 
 @dataclass(frozen=True)
@@ -58,10 +71,11 @@ def export_billing_excel(rows: list[BillingReportRow], *, title: str) -> bytes:
     """Export billing & debt collection report to formatted Excel (.xlsx) via openpyxl."""
     wb = Workbook()
     ws = wb.active
-    assert ws is not None
+    if ws is None:
+        raise ValueError("Không thể khởi tạo worksheet Excel.")
     ws.title = "Bao_cao_Thu_phi"
 
-    ws.append([title])
+    ws.append([_safe_excel_text(title)])
     ws["A1"].font = Font(bold=True, size=13, color="1F4E79")
     ws.append([])
 
@@ -97,14 +111,14 @@ def export_billing_excel(rows: list[BillingReportRow], *, title: str) -> bytes:
         total_rem += r.con_lai
         ws.append(
             [
-                r.ten_dot,
-                r.ma_can_ho,
-                r.ma_ho_khau,
-                r.ten_khoan_thu,
+                _safe_excel_text(r.ten_dot),
+                _safe_excel_text(r.ma_can_ho),
+                _safe_excel_text(r.ma_ho_khau),
+                _safe_excel_text(r.ten_khoan_thu),
                 r.so_tien_phai_nop,
                 r.so_tien_da_nop,
                 r.con_lai,
-                r.trang_thai,
+                _safe_excel_text(r.trang_thai),
             ]
         )
         row_idx = ws.max_row
@@ -141,7 +155,7 @@ def export_billing_pdf(rows: list[BillingReportRow], *, title: str) -> bytes:
     )
     cell_style = ParagraphStyle("BMCell", parent=styles["Normal"], fontName=font_name, fontSize=8.5)
 
-    elements = [Paragraph(title, title_style), Spacer(1, 12)]
+    elements = [Paragraph(_xml_escape(title), title_style), Spacer(1, 12)]
 
     table_data = [
         [
@@ -163,13 +177,13 @@ def export_billing_pdf(rows: list[BillingReportRow], *, title: str) -> bytes:
         total_rem += r.con_lai
         table_data.append(
             [
-                Paragraph(r.ten_dot, cell_style),
-                Paragraph(r.ma_can_ho, cell_style),
-                Paragraph(r.ten_khoan_thu, cell_style),
+                Paragraph(_xml_escape(r.ten_dot), cell_style),
+                Paragraph(_xml_escape(r.ma_can_ho), cell_style),
+                Paragraph(_xml_escape(r.ten_khoan_thu), cell_style),
                 Paragraph(f"{r.so_tien_phai_nop:,}", cell_style),
                 Paragraph(f"{r.so_tien_da_nop:,}", cell_style),
                 Paragraph(f"{r.con_lai:,}", cell_style),
-                Paragraph(r.trang_thai, cell_style),
+                Paragraph(_xml_escape(r.trang_thai), cell_style),
             ]
         )
     table_data.append(
@@ -207,9 +221,10 @@ def export_residents_excel(rows: list[ResidentReportRow], *, title: str) -> byte
     """Export resident census summary (masked CCCD for safety) to Excel (.xlsx)."""
     wb = Workbook()
     ws = wb.active
-    assert ws is not None
+    if ws is None:
+        raise ValueError("Không thể khởi tạo worksheet Excel.")
     ws.title = "Bao_cao_Dan_cu"
-    ws.append([title])
+    ws.append([_safe_excel_text(title)])
     ws["A1"].font = Font(bold=True, size=13, color="1F4E79")
     ws.append([])
     headers = [
@@ -233,14 +248,14 @@ def export_residents_excel(rows: list[ResidentReportRow], *, title: str) -> byte
     for r in rows:
         ws.append(
             [
-                r.ma_can_ho,
-                r.ma_ho_khau,
-                r.ho_ten,
-                r.ngay_sinh,
-                r.gioi_tinh,
-                r.quan_he_chu_ho,
-                r.trang_thai,
-                r.so_cccd_masked,
+                _safe_excel_text(r.ma_can_ho),
+                _safe_excel_text(r.ma_ho_khau),
+                _safe_excel_text(r.ho_ten),
+                _safe_excel_text(r.ngay_sinh),
+                _safe_excel_text(r.gioi_tinh),
+                _safe_excel_text(r.quan_he_chu_ho),
+                _safe_excel_text(r.trang_thai),
+                _safe_excel_text(r.so_cccd_masked),
             ]
         )
     buf = BytesIO()

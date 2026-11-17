@@ -23,6 +23,7 @@ from app.modules.residence.domain.excel_migration import (
     build_migration_template_bytes,
 )
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
+from app.shared.domain.upload_guard import read_validated_xlsx
 
 router = APIRouter(prefix="/api/v1", tags=["Căn hộ & Hộ khẩu"])
 
@@ -618,7 +619,7 @@ async def import_residents_excel(
 ) -> ImportResidentsResponse:
     """Đọc tệp Excel .xlsx, kiểm tra hợp lệ từng dòng (dry_run=true) hoặc ghi giao dịch vào DB."""
     uc = _build_use_cases(request)
-    raw_bytes = await file.read()
+    raw_bytes = await read_validated_xlsx(file)
     report = uc.import_residents_excel(
         actor_id=current_user.id,
         file_bytes=raw_bytes,

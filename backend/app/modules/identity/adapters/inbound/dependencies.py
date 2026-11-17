@@ -43,9 +43,15 @@ def get_uow(request: Request) -> SQLAlchemyUnitOfWork:
 
 
 def get_client_ip(request: Request) -> str | None:
+    # Prefer X-Real-IP set authoritatively by Nginx over spoofable left-most XFF hops.
+    real_ip = request.headers.get("X-Real-IP")
     xff = request.headers.get("X-Forwarded-For")
     fallback = request.client.host if request.client else None
-    candidate = xff.split(",")[0].strip() if xff else fallback
+    candidate = (
+        real_ip.strip()
+        if real_ip and real_ip.strip()
+        else (xff.split(",")[-1].strip() if xff else fallback)
+    )
     if not candidate:
         return None
     try:

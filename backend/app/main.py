@@ -31,13 +31,15 @@ HTTP_LATENCY = Histogram(
 
 settings = Settings()
 
+_is_prod = settings.app_env.lower() == "production"
+
 app = FastAPI(
     title="BlueMoon-FMS API",
     version="0.2.0",
     description="Hệ thống Quản lý Thu phí Chung cư BlueMoon (Modular Hexagonal Monolith)",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url=None if _is_prod else "/api/docs",
+    redoc_url=None if _is_prod else "/api/redoc",
+    openapi_url=None if _is_prod else "/api/openapi.json",
 )
 
 

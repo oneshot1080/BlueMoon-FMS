@@ -21,6 +21,7 @@ from app.modules.identity.adapters.inbound.dependencies import (
     require_permission,
 )
 from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
+from app.shared.domain.upload_guard import read_validated_xlsx
 
 router = APIRouter(prefix="/api/v1", tags=["Thu phí & Hóa đơn"])
 
@@ -761,9 +762,10 @@ async def import_vehicles_excel(
 ) -> BillingImportResponse:
     """Đọc tệp 02_PhuongTien.xlsx (dry_run=true/false) để nhập hàng loạt phương tiện."""
     uc = _build_use_cases(request)
+    raw_bytes = await read_validated_xlsx(file)
     report = uc.import_vehicles_excel(
         actor_id=current_user.id,
-        file_bytes=await file.read(),
+        file_bytes=raw_bytes,
         dry_run=dry_run,
         client_ip=get_client_ip(request),
     )
@@ -853,9 +855,10 @@ async def import_meter_readings_excel(
 ) -> BillingImportResponse:
     """Đọc tệp Excel chỉ số dịch vụ (dry_run=true/false) và cập nhật CHI_SO_DICH_VU."""
     uc = _build_use_cases(request)
+    raw_bytes = await read_validated_xlsx(file)
     report = uc.import_meter_readings_excel(
         actor_id=current_user.id,
-        file_bytes=await file.read(),
+        file_bytes=raw_bytes,
         dry_run=dry_run,
         client_ip=get_client_ip(request),
     )
@@ -875,9 +878,10 @@ async def import_opening_debts_excel(
 ) -> BillingImportResponse:
     """Nạp tệp 03_CongNo_TonDauKy.xlsx tạo đợt thu chốt số dư đầu kỳ."""
     uc = _build_use_cases(request)
+    raw_bytes = await read_validated_xlsx(file)
     report = uc.import_opening_debts_excel(
         actor_id=current_user.id,
-        file_bytes=await file.read(),
+        file_bytes=raw_bytes,
         dry_run=dry_run,
         client_ip=get_client_ip(request),
     )
