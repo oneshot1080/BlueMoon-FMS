@@ -37,3 +37,7 @@ frontend/.vite/
 /scratch/
 .agents/
 .codegraph/
+.codex/
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/live/

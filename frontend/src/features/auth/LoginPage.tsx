@@ -1,4 +1,4 @@
-import { LockOutlined, MailOutlined } from "@ant-design/icons";
+import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Form, Input, Typography } from "antd";
 import axios from "axios";
 import { useState } from "react";
@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 
 import { apiClient } from "../../app/apiClient";
 import { type AuthUser, useAuth } from "../../app/authContext";
+import "./LoginPage.css";
 
 interface LoginFormValues {
   email: string;
@@ -49,26 +50,23 @@ export function LoginPage() {
         background: "#f0f5ff",
       }}
     >
-      <Card style={{ width: 420, boxShadow: "0 4px 16px rgba(0,0,0,0.08)" }}>
-        <Typography.Title level={3} style={{ textAlign: "center", color: "#1f4e79" }}>
+      <Card className="bm-login-card">
+        <Typography.Title level={3} className="bm-login-title">
           BlueMoon-FMS
         </Typography.Title>
-        <Typography.Paragraph type="secondary" style={{ textAlign: "center" }}>
-          Đăng nhập nội bộ (Quản trị viên / Tổ trưởng / Kế toán)
-        </Typography.Paragraph>
         {errorMsg && (
           <Alert type="error" message={errorMsg} showIcon style={{ marginBottom: 16 }} />
         )}
-        <Form layout="vertical" onFinish={onFinish}>
+        <Form layout="vertical" onFinish={onFinish} className="bm-login-form">
           <Form.Item
-            label="Email"
+            label="Username / Email"
             name="email"
-            rules={[
-              { required: true, message: "Vui lòng nhập email." },
-              { type: "email", message: "Email không đúng định dạng." },
-            ]}
+            rules={[{ required: true, message: "Vui lòng nhập username hoặc email." }]}
           >
-            <Input prefix={<MailOutlined />} placeholder="admin@bluemoon-fms.local" />
+            <Input
+              prefix={<UserOutlined />}
+              placeholder="admin hoặc admin@bluemoon-fms.local"
+            />
           </Form.Item>
           <Form.Item
             label="Mật khẩu"
