@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: BlueMoon-FMS Dashboards
+    orgId: 1
+    folder: BlueMoon-FMS
+    type: file
+    disableDeletion: false
+    editable: false
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

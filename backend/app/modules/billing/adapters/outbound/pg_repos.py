@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from app.modules.billing.adapters.outbound.models import (
     BangGiaBacThangORM,
@@ -263,6 +263,124 @@ class PostgresBillingContextQuery(BillingContextQueryPort):
         return self._uow.active_session.scalar(
             select(TaiKhoanORM.ho_ten).where(TaiKhoanORM.id == tai_khoan_id)
         )
+
+    def get_apartment_by_code(self, ma_can_ho: str) -> CanHoORM | None:
+        return self._uow.active_session.scalar(
+            select(CanHoORM).where(CanHoORM.ma_can_ho == ma_can_ho.strip().upper())
+        )
+
+    def get_active_household_by_apartment(self, can_ho_id: int) -> HoKhauORM | None:
+        return self._uow.active_session.scalar(
+            select(HoKhauORM).where(
+                HoKhauORM.can_ho_id == can_ho_id, HoKhauORM.trang_thai == "HIEU_LUC"
+            )
+        )
+
+    def get_household_by_code(self, ma_ho_khau: str) -> HoKhauORM | None:
+        return self._uow.active_session.scalar(
+            select(HoKhauORM).where(HoKhauORM.ma_ho_khau == ma_ho_khau.strip().upper())
+        )
+
+    def list_vehicles(
+        self,
+        *,
+        ho_khau_id: int | None = None,
+        loai_xe: str | None = None,
+        trang_thai: str | None = None,
+        q: str | None = None,
+    ) -> list[tuple[object, HoKhauORM, CanHoORM]]:
+        stmt = (
+            select(PhuongTienORM, HoKhauORM, CanHoORM)
+            .join(HoKhauORM, PhuongTienORM.ho_khau_id == HoKhauORM.id)
+            .join(CanHoORM, HoKhauORM.can_ho_id == CanHoORM.id)
+        )
+        if ho_khau_id is not None:
+            stmt = stmt.where(PhuongTienORM.ho_khau_id == ho_khau_id)
+        if loai_xe:
+            stmt = stmt.where(PhuongTienORM.loai_xe == loai_xe)
+        if trang_thai:
+            stmt = stmt.where(PhuongTienORM.trang_thai == trang_thai)
+        if q:
+            kw = f"%{q.strip()}%"
+            stmt = stmt.where(or_(PhuongTienORM.bien_so.ilike(kw), CanHoORM.ma_can_ho.ilike(kw)))
+        return [
+            (r[0], r[1], r[2])
+            for r in self._uow.active_session.execute(
+                stmt.order_by(CanHoORM.ma_can_ho, PhuongTienORM.id.desc())
+            ).all()
+        ]
+
+    def get_vehicle_by_id(self, vehicle_id: int) -> PhuongTienORM | None:
+        return self._uow.active_session.scalar(
+            select(PhuongTienORM).where(PhuongTienORM.id == vehicle_id)
+        )
+
+    def get_active_vehicle_by_plate(self, bien_so: str) -> PhuongTienORM | None:
+        return self._uow.active_session.scalar(
+            select(PhuongTienORM).where(
+                PhuongTienORM.bien_so == bien_so.strip().upper(),
+                PhuongTienORM.trang_thai == "DANG_GUI",
+            )
+        )
+
+    def add_vehicle(self, vehicle: object) -> None:
+        self._uow.active_session.add(vehicle)
+
+    def list_meter_readings(
+        self,
+        *,
+        ky_thang: str | None = None,
+        loai_dich_vu: str | None = None,
+        q: str | None = None,
+    ) -> list[tuple[ChiSoDichVuORM, CanHoORM]]:
+        stmt = select(ChiSoDichVuORM, CanHoORM).join(
+            CanHoORM, ChiSoDichVuORM.can_ho_id == CanHoORM.id
+        )
+        if ky_thang:
+            stmt = stmt.where(ChiSoDichVuORM.ky_thang == ky_thang)
+        if loai_dich_vu:
+            stmt = stmt.where(ChiSoDichVuORM.loai_dich_vu == loai_dich_vu)
+        if q:
+            stmt = stmt.where(CanHoORM.ma_can_ho.ilike(f"%{q.strip()}%"))
+        return [
+            (r[0], r[1])
+            for r in self._uow.active_session.execute(
+                stmt.order_by(ChiSoDichVuORM.ky_thang.desc(), CanHoORM.ma_can_ho.asc())
+            ).all()
+        ]
+
+    def upsert_meter_reading(
+        self,
+        *,
+        can_ho_id: int,
+        ky_thang: str,
+        loai_dich_vu: str,
+        chi_so_cu: int,
+        chi_so_moi: int,
+        ghi_chu_goi: str | None,
+    ) -> ChiSoDichVuORM:
+        existing = self._uow.active_session.scalar(
+            select(ChiSoDichVuORM).where(
+                ChiSoDichVuORM.can_ho_id == can_ho_id,
+                ChiSoDichVuORM.ky_thang == ky_thang,
+                ChiSoDichVuORM.loai_dich_vu == loai_dich_vu,
+            )
+        )
+        if existing is not None:
+            existing.chi_so_cu = chi_so_cu
+            existing.chi_so_moi = chi_so_moi
+            existing.ghi_chu_goi = ghi_chu_goi
+            return existing
+        row = ChiSoDichVuORM(
+            can_ho_id=can_ho_id,
+            ky_thang=ky_thang,
+            loai_dich_vu=loai_dich_vu,
+            chi_so_cu=chi_so_cu,
+            chi_so_moi=chi_so_moi,
+            ghi_chu_goi=ghi_chu_goi,
+        )
+        self._uow.active_session.add(row)
+        return row
 
     def flush(self) -> None:
         self._uow.active_session.flush()

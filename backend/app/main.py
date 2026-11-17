@@ -10,6 +10,7 @@ from app.config.settings import Settings
 from app.modules.audit.adapters.inbound.router import router as audit_router
 from app.modules.billing.adapters.inbound.router import router as billing_router
 from app.modules.identity.adapters.inbound.router import router as identity_router
+from app.modules.reporting.adapters.inbound.router import router as reporting_router
 from app.modules.residence.adapters.inbound.router import router as residence_router
 from app.shared.adapters.logging.loki_json import configure_json_logging
 from app.shared.domain.exceptions import DomainException
@@ -71,6 +72,7 @@ app.include_router(identity_router)
 app.include_router(audit_router)
 app.include_router(residence_router)
 app.include_router(billing_router)
+app.include_router(reporting_router)
 
 
 @app.get("/api/v1/health", tags=["System"], summary="Kiểm tra trạng thái API")

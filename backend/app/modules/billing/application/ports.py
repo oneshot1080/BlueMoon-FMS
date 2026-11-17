@@ -121,4 +121,53 @@ class BillingContextQueryPort(ABC):
     def get_collector_name(self, tai_khoan_id: object) -> str | None: ...
 
     @abstractmethod
+    def get_apartment_by_code(self, ma_can_ho: str) -> CanHoORM | None: ...
+
+    @abstractmethod
+    def get_active_household_by_apartment(self, can_ho_id: int) -> HoKhauORM | None: ...
+
+    @abstractmethod
+    def get_household_by_code(self, ma_ho_khau: str) -> HoKhauORM | None: ...
+
+    @abstractmethod
+    def list_vehicles(
+        self,
+        *,
+        ho_khau_id: int | None = None,
+        loai_xe: str | None = None,
+        trang_thai: str | None = None,
+        q: str | None = None,
+    ) -> list[tuple[object, HoKhauORM, CanHoORM]]: ...
+
+    @abstractmethod
+    def get_vehicle_by_id(self, vehicle_id: int) -> object | None: ...
+
+    @abstractmethod
+    def get_active_vehicle_by_plate(self, bien_so: str) -> object | None: ...
+
+    @abstractmethod
+    def add_vehicle(self, vehicle: object) -> None: ...
+
+    @abstractmethod
+    def list_meter_readings(
+        self,
+        *,
+        ky_thang: str | None = None,
+        loai_dich_vu: str | None = None,
+        q: str | None = None,
+    ) -> list[tuple[ChiSoDichVuORM, CanHoORM]]: ...
+
+    @abstractmethod
+    def upsert_meter_reading(
+        self,
+        *,
+        can_ho_id: int,
+        ky_thang: str,
+        loai_dich_vu: str,
+        chi_so_cu: int,
+        chi_so_moi: int,
+        ghi_chu_goi: str | None,
+    ) -> ChiSoDichVuORM: ...
+
+    @abstractmethod
     def flush(self) -> None: ...

@@ -1,0 +1,66 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Discord Ops Alert
+    receivers:
+      - uid: discord-ops-webhook
+        type: discord
+        disableResolveMessage: false
+        settings:
+          url: ${DISCORD_WEBHOOK_URL}
+          title: "[BlueMoon-FMS Alert] {{ .CommonLabels.alertname }}"
+          message: "{{ .CommonAnnotations.summary }}"
+
+policies:
+  - orgId: 1
+    receiver: Discord Ops Alert
+    group_by: ["alertname"]
+    group_wait: 15s
+    group_interval: 1m
+    repeat_interval: 15m
+
+groups:
+  - orgId: 1
+    name: bluemoon_sla_alerts
+    folder: BlueMoon-FMS
+    interval: 30s
+    rules:
+      - uid: bluemoon-api-down
+        title: BlueMoon API Target Down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 120, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: min(up{job="bluemoon_api"})
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 1m
+        annotations:
+          summary: "FastAPI backend /metrics unreachable for >= 1 minute."
+      - uid: bluemoon-5xx-spike
+        title: High HTTP 5xx Error Rate
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: sum(rate(bluemoon_http_requests_total{status=~"5.."}[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.05] }
+        for: 1m
+        annotations:
+          summary: "BlueMoon-FMS HTTP 5xx error rate exceeded threshold."

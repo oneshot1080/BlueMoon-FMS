@@ -2238,6 +2238,832 @@
         }
       }
     },
+    "/api/v1/phuong-tien": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Danh sách phương tiện gửi tại chung cư (UC11)",
+        "description": "Liệt kê và lọc phương tiện theo hộ khẩu, loại xe, trạng thái hoặc biển số.",
+        "operationId": "list_vehicles_api_v1_phuong_tien_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ho_khau_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ho Khau Id"
+            }
+          },
+          {
+            "name": "loai_xe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Loai Xe"
+            }
+          },
+          {
+            "name": "trang_thai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trang Thai"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhuongTienDTO"
+                  },
+                  "title": "Response List Vehicles Api V1 Phuong Tien Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Đăng ký phương tiện mới cho hộ khẩu (UC11)",
+        "description": "Đăng ký xe máy / ô tô / xe điện (biển số DANG_GUI không trùng lặp).",
+        "operationId": "create_vehicle_api_v1_phuong_tien_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhuongTienRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhuongTienDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/phuong-tien/{vehicle_id}": {
+      "patch": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Ngưng gửi / hủy đăng ký phương tiện (UC11)",
+        "description": "Chuyển trạng thái phương tiện sang DA_HUY (không xóa vật lý).",
+        "operationId": "cancel_vehicle_api_v1_phuong_tien__vehicle_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Vehicle Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Vehicle Api V1 Phuong Tien  Vehicle Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/phuong-tien/import": {
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Import danh sách phương tiện từ Excel (UC11, UC20)",
+        "description": "Đọc tệp 02_PhuongTien.xlsx (dry_run=true/false) để nhập hàng loạt phương tiện.",
+        "operationId": "import_vehicles_excel_api_v1_phuong_tien_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Dry Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_vehicles_excel_api_v1_phuong_tien_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingImportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chi-so": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Danh sách chỉ số điện, nước, Internet theo kỳ (UC12)",
+        "description": "Tra cứu chỉ số tiêu thụ điện/nước/gói Internet của từng căn hộ.",
+        "operationId": "list_meter_readings_api_v1_chi_so_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ky_thang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ky Thang"
+            }
+          },
+          {
+            "name": "loai_dich_vu",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Loai Dich Vu"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChiSoDichVuDTO"
+                  },
+                  "title": "Response List Meter Readings Api V1 Chi So Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Nhập hoặc cập nhật chỉ số dịch vụ cho 1 căn hộ (UC12)",
+        "description": "Ghi nhận chỉ số mới / gói Internet theo (căn hộ, kỳ tháng, loại dịch vụ).",
+        "operationId": "upsert_meter_reading_api_v1_chi_so_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertChiSoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Upsert Meter Reading Api V1 Chi So Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chi-so/template": {
+      "get": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Tải file Excel mẫu nhập chỉ số Điện / Nước / Internet (UC12)",
+        "description": "Tải tệp Excel mẫu để BQL điền chỉ số điện/nước/Internet theo tháng.",
+        "operationId": "download_meter_template_api_v1_chi_so_template_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/chi-so/import": {
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Import hàng loạt chỉ số Điện / Nước / Internet từ Excel (UC12)",
+        "description": "Đọc tệp Excel chỉ số dịch vụ (dry_run=true/false) và cập nhật CHI_SO_DICH_VU.",
+        "operationId": "import_meter_readings_excel_api_v1_chi_so_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Dry Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_meter_readings_excel_api_v1_chi_so_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingImportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dot-thu/import-ton-dau-ky": {
+      "post": {
+        "tags": [
+          "Thu phí & Hóa đơn"
+        ],
+        "summary": "Import công nợ tồn đầu kỳ trước Go-live (UC20)",
+        "description": "Nạp tệp 03_CongNo_TonDauKy.xlsx tạo đợt thu chốt số dư đầu kỳ.",
+        "operationId": "import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Dry Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingImportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/thong-ke/thu-phi": {
+      "get": {
+        "tags": [
+          "Thống kê, Nhắc nợ & Báo cáo"
+        ],
+        "summary": "Thống kê tỷ lệ thu phí & công nợ tồn đọng (UC14)",
+        "description": "Tổng hợp số phải thu, đã thu, còn nợ và danh sách hộ còn nợ nhiều nhất.",
+        "operationId": "get_billing_stats_api_v1_thong_ke_thu_phi_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatsDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dot-thu/{dot_thu_id}/nhac-no": {
+      "post": {
+        "tags": [
+          "Thống kê, Nhắc nợ & Báo cáo"
+        ],
+        "summary": "Kích hoạt gửi email nhắc nợ qua PostgreSQL Outbox (UC13, BR08)",
+        "description": "Tạo bản ghi LICH_SU_NHAC_NO (DANG_CHO) cho hộ còn nợ > 0 và gửi nền có rate-limit.",
+        "operationId": "trigger_debt_reminders_api_v1_dot_thu__dot_thu_id__nhac_no_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderQueueResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Thống kê, Nhắc nợ & Báo cáo"
+        ],
+        "summary": "Xem lịch sử gửi email nhắc nợ của đợt thu (UC13)",
+        "description": "Tra cứu trạng thái từng bản ghi outbox nhắc nợ (DANG_CHO/THANH_CONG/LOI_GUI).",
+        "operationId": "list_debt_reminders_api_v1_dot_thu__dot_thu_id__nhac_no_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReminderHistoryDTO"
+                  },
+                  "title": "Response List Debt Reminders Api V1 Dot Thu  Dot Thu Id  Nhac No Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bao-cao/thu-phi.xlsx": {
+      "get": {
+        "tags": [
+          "Thống kê, Nhắc nợ & Báo cáo"
+        ],
+        "summary": "Xuất báo cáo công nợ & thu phí ra Excel (UC16)",
+        "description": "Xuất danh sách công nợ & tình hình thu phí ra tệp .xlsx định dạng kế toán.",
+        "operationId": "export_billing_xlsx_api_v1_bao_cao_thu_phi_xlsx_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bao-cao/thu-phi.pdf": {
+      "get": {
+        "tags": [
+          "Thống kê, Nhắc nợ & Báo cáo"
+        ],
+        "summary": "Xuất báo cáo công nợ & thu phí ra PDF (UC16)",
+        "description": "Xuất báo cáo tổng hợp thu phí ra tệp PDF bằng ReportLab.",
+        "operationId": "export_billing_pdf_api_v1_bao_cao_thu_phi_pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dot_thu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dot Thu Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bao-cao/dan-cu.xlsx": {
+      "get": {
+        "tags": [
+          "Thống kê, Nhắc nợ & Báo cáo"
+        ],
+        "summary": "Xuất danh sách nhân khẩu (che CCCD) ra Excel (UC16)",
+        "description": "Xuất danh sách nhân khẩu toàn chung cư ra tệp .xlsx phục vụ đối soát Tổ dân phố.",
+        "operationId": "export_residents_xlsx_api_v1_bao_cao_dan_cu_xlsx_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -2358,6 +3184,137 @@
         ],
         "title": "AuditLogListResponse"
       },
+      "BillingImportErrorDTO": {
+        "properties": {
+          "row_number": {
+            "type": "integer",
+            "title": "Row Number"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_number",
+          "field",
+          "message"
+        ],
+        "title": "BillingImportErrorDTO"
+      },
+      "BillingImportResponse": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "committed": {
+            "type": "boolean",
+            "title": "Committed"
+          },
+          "total_rows": {
+            "type": "integer",
+            "title": "Total Rows"
+          },
+          "imported_count": {
+            "type": "integer",
+            "title": "Imported Count"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/BillingImportErrorDTO"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run",
+          "committed",
+          "total_rows",
+          "imported_count",
+          "errors"
+        ],
+        "title": "BillingImportResponse"
+      },
+      "BillingStatsDTO": {
+        "properties": {
+          "total_due": {
+            "type": "integer",
+            "title": "Total Due"
+          },
+          "total_paid": {
+            "type": "integer",
+            "title": "Total Paid"
+          },
+          "total_remaining": {
+            "type": "integer",
+            "title": "Total Remaining"
+          },
+          "collection_rate_pct": {
+            "type": "number",
+            "title": "Collection Rate Pct"
+          },
+          "by_period": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodStatDTO"
+            },
+            "type": "array",
+            "title": "By Period"
+          },
+          "top_debtors": {
+            "items": {
+              "$ref": "#/components/schemas/TopDebtorDTO"
+            },
+            "type": "array",
+            "title": "Top Debtors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_due",
+          "total_paid",
+          "total_remaining",
+          "collection_rate_pct",
+          "by_period",
+          "top_debtors"
+        ],
+        "title": "BillingStatsDTO"
+      },
+      "Body_import_meter_readings_excel_api_v1_chi_so_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_meter_readings_excel_api_v1_chi_so_import_post"
+      },
+      "Body_import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_opening_debts_excel_api_v1_dot_thu_import_ton_dau_ky_post"
+      },
       "Body_import_residents_excel_api_v1_nhan_khau_import_post": {
         "properties": {
           "file": {
@@ -2371,6 +3328,20 @@
           "file"
         ],
         "title": "Body_import_residents_excel_api_v1_nhan_khau_import_post"
+      },
+      "Body_import_vehicles_excel_api_v1_phuong_tien_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_vehicles_excel_api_v1_phuong_tien_import_post"
       },
       "CanHoDTO": {
         "properties": {
@@ -2485,6 +3456,66 @@
           "new_password"
         ],
         "title": "ChangePasswordRequest"
+      },
+      "ChiSoDichVuDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "can_ho_id": {
+            "type": "integer",
+            "title": "Can Ho Id"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "ky_thang": {
+            "type": "string",
+            "title": "Ky Thang"
+          },
+          "loai_dich_vu": {
+            "type": "string",
+            "title": "Loai Dich Vu"
+          },
+          "chi_so_cu": {
+            "type": "integer",
+            "title": "Chi So Cu"
+          },
+          "chi_so_moi": {
+            "type": "integer",
+            "title": "Chi So Moi"
+          },
+          "tieu_thu": {
+            "type": "integer",
+            "title": "Tieu Thu"
+          },
+          "ghi_chu_goi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ghi Chu Goi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "can_ho_id",
+          "ma_can_ho",
+          "ky_thang",
+          "loai_dich_vu",
+          "chi_so_cu",
+          "chi_so_moi",
+          "tieu_thu",
+          "ghi_chu_goi"
+        ],
+        "title": "ChiSoDichVuDTO"
       },
       "ChuHoCreateInput": {
         "properties": {
@@ -2826,6 +3857,37 @@
           "hinh_thuc_nop"
         ],
         "title": "CreatePhieuThuRequest"
+      },
+      "CreatePhuongTienRequest": {
+        "properties": {
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "loai_xe": {
+            "type": "string",
+            "title": "Loai Xe"
+          },
+          "bien_so": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 4,
+            "title": "Bien So"
+          },
+          "ngay_bat_dau": {
+            "type": "string",
+            "format": "date",
+            "title": "Ngay Bat Dau"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ho_khau_id",
+          "loai_xe",
+          "bien_so",
+          "ngay_bat_dau"
+        ],
+        "title": "CreatePhuongTienRequest"
       },
       "CreateTamTruTamVangRequest": {
         "properties": {
@@ -3904,6 +4966,44 @@
         ],
         "title": "NhanKhauSummaryDTO"
       },
+      "PeriodStatDTO": {
+        "properties": {
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "ten_dot": {
+            "type": "string",
+            "title": "Ten Dot"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          },
+          "phai_thu": {
+            "type": "integer",
+            "title": "Phai Thu"
+          },
+          "da_thu": {
+            "type": "integer",
+            "title": "Da Thu"
+          },
+          "con_lai": {
+            "type": "integer",
+            "title": "Con Lai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_thu_id",
+          "ten_dot",
+          "trang_thai",
+          "phai_thu",
+          "da_thu",
+          "con_lai"
+        ],
+        "title": "PeriodStatDTO"
+      },
       "PhieuThuDetailDTO": {
         "properties": {
           "id": {
@@ -4164,6 +5264,55 @@
         ],
         "title": "PhieuThuSummaryDTO"
       },
+      "PhuongTienDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "loai_xe": {
+            "type": "string",
+            "title": "Loai Xe"
+          },
+          "bien_so": {
+            "type": "string",
+            "title": "Bien So"
+          },
+          "ngay_bat_dau": {
+            "type": "string",
+            "format": "date",
+            "title": "Ngay Bat Dau"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "loai_xe",
+          "bien_so",
+          "ngay_bat_dau",
+          "trang_thai"
+        ],
+        "title": "PhuongTienDTO"
+      },
       "PriceTierDTO": {
         "properties": {
           "id": {
@@ -4215,6 +5364,78 @@
           "don_gia"
         ],
         "title": "PriceTierDTO"
+      },
+      "ReminderHistoryDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "email_nhan": {
+            "type": "string",
+            "title": "Email Nhan"
+          },
+          "tong_no_nhac": {
+            "type": "integer",
+            "title": "Tong No Nhac"
+          },
+          "trang_thai": {
+            "type": "string",
+            "title": "Trang Thai"
+          },
+          "thoi_diem_gui": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Thoi Diem Gui"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dot_thu_id",
+          "ho_khau_id",
+          "email_nhan",
+          "tong_no_nhac",
+          "trang_thai",
+          "thoi_diem_gui"
+        ],
+        "title": "ReminderHistoryDTO"
+      },
+      "ReminderQueueResponse": {
+        "properties": {
+          "dot_thu_id": {
+            "type": "integer",
+            "title": "Dot Thu Id"
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "skipped_no_email": {
+            "type": "integer",
+            "title": "Skipped No Email"
+          },
+          "remaining_quota": {
+            "type": "integer",
+            "title": "Remaining Quota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_thu_id",
+          "queued",
+          "skipped_no_email",
+          "remaining_quota"
+        ],
+        "title": "ReminderQueueResponse"
       },
       "ResidentDemographicsDTO": {
         "properties": {
@@ -4431,6 +5652,34 @@
           "page_size"
         ],
         "title": "TamTruTamVangListResponse"
+      },
+      "TopDebtorDTO": {
+        "properties": {
+          "ho_khau_id": {
+            "type": "integer",
+            "title": "Ho Khau Id"
+          },
+          "ma_ho_khau": {
+            "type": "string",
+            "title": "Ma Ho Khau"
+          },
+          "ma_can_ho": {
+            "type": "string",
+            "title": "Ma Can Ho"
+          },
+          "con_lai": {
+            "type": "integer",
+            "title": "Con Lai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ho_khau_id",
+          "ma_ho_khau",
+          "ma_can_ho",
+          "con_lai"
+        ],
+        "title": "TopDebtorDTO"
       },
       "UpdateHoKhauRequest": {
         "properties": {
@@ -4698,6 +5947,52 @@
         },
         "type": "object",
         "title": "UpdateUserRequest"
+      },
+      "UpsertChiSoRequest": {
+        "properties": {
+          "can_ho_id": {
+            "type": "integer",
+            "title": "Can Ho Id"
+          },
+          "ky_thang": {
+            "type": "string",
+            "title": "Ky Thang"
+          },
+          "loai_dich_vu": {
+            "type": "string",
+            "title": "Loai Dich Vu"
+          },
+          "chi_so_cu": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chi So Cu"
+          },
+          "chi_so_moi": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chi So Moi"
+          },
+          "ghi_chu_goi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ghi Chu Goi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "can_ho_id",
+          "ky_thang",
+          "loai_dich_vu",
+          "chi_so_cu",
+          "chi_so_moi"
+        ],
+        "title": "UpsertChiSoRequest"
       },
       "UserSummaryDTO": {
         "properties": {

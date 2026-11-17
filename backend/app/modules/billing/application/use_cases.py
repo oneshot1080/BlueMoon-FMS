@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from app.modules.billing.adapters.outbound.models import (
     BangGiaBacThangORM,
+    ChiSoDichVuORM,
     ChiTietPhieuThuORM,
     CongNoHoKhauORM,
     DotThuKhoanThuORM,
@@ -33,7 +34,15 @@ from app.modules.billing.domain.calculator import (
     calculate_by_meter,
     calculate_by_vehicles,
 )
-from app.modules.residence.adapters.outbound.models import CanHoORM, HoKhauORM
+from app.modules.billing.domain.excel_imports import (
+    VALID_METER_SERVICES,
+    VALID_VEHICLE_TYPES,
+    BillingImportError,
+    parse_meter_readings_excel,
+    parse_opening_debt_excel,
+    parse_vehicles_excel,
+)
+from app.modules.residence.adapters.outbound.models import CanHoORM, HoKhauORM, PhuongTienORM
 from app.shared.application.ports import AuditPort, UnitOfWorkPort
 from app.shared.domain.exceptions import ConflictError, NotFoundError, ValidationError
 
@@ -702,3 +711,375 @@ class BillingUseCases:
             )
             self._uow.commit()
             return pt
+
+    # ── Sprint 4: Phương tiện (UC11) ─────────────────────────────────────────────
+
+    def list_vehicles(
+        self,
+        *,
+        ho_khau_id: int | None = None,
+        loai_xe: str | None = None,
+        trang_thai: str | None = None,
+        q: str | None = None,
+    ) -> list[tuple[PhuongTienORM, HoKhauORM, CanHoORM]]:
+        with self._uow:
+            rows = self._ctx.list_vehicles(
+                ho_khau_id=ho_khau_id, loai_xe=loai_xe, trang_thai=trang_thai, q=q
+            )
+            return rows  # type: ignore[return-value]
+
+    def create_vehicle(
+        self,
+        *,
+        actor_id: uuid.UUID,
+        ho_khau_id: int,
+        loai_xe: str,
+        bien_so: str,
+        ngay_bat_dau: date,
+        client_ip: str | None,
+    ) -> tuple[PhuongTienORM, HoKhauORM, CanHoORM]:
+        if loai_xe not in VALID_VEHICLE_TYPES:
+            raise ValidationError("Loại xe phải là XE_MAY, O_TO hoặc XE_DIEN.")
+        clean_plate = bien_so.strip().upper()
+        if len(clean_plate) < 4:
+            raise ValidationError("Biển số xe không hợp lệ.")
+
+        with self._uow:
+            hk_info = self._ctx.get_household_detail(ho_khau_id)
+            if hk_info is None or hk_info[0].trang_thai != "HIEU_LUC":
+                raise NotFoundError("Hộ khẩu không tồn tại hoặc đã đóng.")
+            hk, apt, _head = hk_info
+            if self._ctx.get_active_vehicle_by_plate(clean_plate) is not None:
+                raise ConflictError(f"Biển số '{clean_plate}' đang được đăng ký gửi tại chung cư.")
+            v = PhuongTienORM(
+                ho_khau_id=hk.id,
+                loai_xe=loai_xe,
+                bien_so=clean_plate,
+                ngay_bat_dau=ngay_bat_dau,
+                trang_thai="DANG_GUI",
+            )
+            self._ctx.add_vehicle(v)
+            self._ctx.flush()
+            self._audit.record(
+                tai_khoan_id=actor_id,
+                hanh_dong="CREATE",
+                doi_tuong=f"PHUONG_TIEN:{v.id}",
+                du_lieu_thay_doi={"ho_khau_id": hk.id, "loai_xe": loai_xe, "bien_so": clean_plate},
+                dia_chi_ip=client_ip,
+            )
+            self._uow.commit()
+            return v, hk, apt
+
+    def cancel_vehicle(
+        self, *, actor_id: uuid.UUID, vehicle_id: int, client_ip: str | None
+    ) -> PhuongTienORM:
+        with self._uow:
+            v = self._ctx.get_vehicle_by_id(vehicle_id)
+            if v is None:
+                raise NotFoundError("Không tìm thấy phương tiện.")
+            assert isinstance(v, PhuongTienORM)
+            v.trang_thai = "DA_HUY"
+            self._audit.record(
+                tai_khoan_id=actor_id,
+                hanh_dong="UPDATE",
+                doi_tuong=f"PHUONG_TIEN:{v.id}",
+                du_lieu_thay_doi={"trang_thai": "DA_HUY", "bien_so": v.bien_so},
+                dia_chi_ip=client_ip,
+            )
+            self._uow.commit()
+            return v
+
+    def import_vehicles_excel(
+        self,
+        *,
+        actor_id: uuid.UUID,
+        file_bytes: bytes,
+        dry_run: bool,
+        client_ip: str | None,
+    ) -> dict[str, object]:
+        parsed, row_errors = parse_vehicles_excel(file_bytes)
+        errors: list[BillingImportError] = list(row_errors)
+        resolved: list[tuple[int, str, str, date]] = []
+
+        with self._uow:
+            for row in parsed:
+                apt = self._ctx.get_apartment_by_code(row.ma_can_ho)
+                if apt is None:
+                    errors.append(
+                        BillingImportError(
+                            row.row_number, "ma_can_ho", f"Không thấy căn hộ {row.ma_can_ho}."
+                        )
+                    )
+                    continue
+                hk = self._ctx.get_active_household_by_apartment(apt.id)
+                if hk is None:
+                    errors.append(
+                        BillingImportError(
+                            row.row_number, "ma_can_ho", f"Căn hộ {row.ma_can_ho} chưa có hộ khẩu."
+                        )
+                    )
+                    continue
+                if self._ctx.get_active_vehicle_by_plate(row.bien_so) is not None:
+                    errors.append(
+                        BillingImportError(
+                            row.row_number, "bien_so", f"Biển số {row.bien_so} đã đang gửi."
+                        )
+                    )
+                    continue
+                resolved.append((hk.id, row.loai_xe, row.bien_so, row.ngay_bat_dau))
+
+            if dry_run or errors:
+                return {
+                    "dry_run": dry_run,
+                    "committed": False,
+                    "total_rows": len(parsed) + len(row_errors),
+                    "imported_count": len(resolved) if not errors else 0,
+                    "errors": [
+                        {"row_number": e.row_number, "field": e.field, "message": e.message}
+                        for e in errors
+                    ],
+                }
+
+            for hk_id, loai_xe, bien_so, start_d in resolved:
+                self._ctx.add_vehicle(
+                    PhuongTienORM(
+                        ho_khau_id=hk_id,
+                        loai_xe=loai_xe,
+                        bien_so=bien_so,
+                        ngay_bat_dau=start_d,
+                        trang_thai="DANG_GUI",
+                    )
+                )
+            self._audit.record(
+                tai_khoan_id=actor_id,
+                hanh_dong="IMPORT",
+                doi_tuong="PHUONG_TIEN:EXCEL",
+                du_lieu_thay_doi={"imported_count": len(resolved)},
+                dia_chi_ip=client_ip,
+            )
+            self._uow.commit()
+            return {
+                "dry_run": False,
+                "committed": True,
+                "total_rows": len(parsed),
+                "imported_count": len(resolved),
+                "errors": [],
+            }
+
+    # ── Sprint 4: Chỉ số Điện / Nước / Internet (UC12) ───────────────────────────
+
+    def list_meter_readings(
+        self, *, ky_thang: str | None = None, loai_dich_vu: str | None = None, q: str | None = None
+    ) -> list[tuple[ChiSoDichVuORM, CanHoORM]]:
+        with self._uow:
+            return self._ctx.list_meter_readings(ky_thang=ky_thang, loai_dich_vu=loai_dich_vu, q=q)
+
+    def upsert_meter_reading(
+        self,
+        *,
+        actor_id: uuid.UUID,
+        can_ho_id: int,
+        ky_thang: str,
+        loai_dich_vu: str,
+        chi_so_cu: int,
+        chi_so_moi: int,
+        ghi_chu_goi: str | None,
+        client_ip: str | None,
+    ) -> ChiSoDichVuORM:
+        if not _KY_THANG_RE.match(ky_thang.strip()):
+            raise ValidationError("Kỳ tháng phải có dạng YYYY-MM.")
+        if loai_dich_vu not in VALID_METER_SERVICES:
+            raise ValidationError("Loại dịch vụ phải là DIEN, NUOC hoặc INTERNET.")
+        if chi_so_cu < 0 or chi_so_moi < chi_so_cu:
+            raise ValidationError("Chỉ số cũ >= 0 và chỉ số mới >= chỉ số cũ.")
+
+        with self._uow:
+            row = self._ctx.upsert_meter_reading(
+                can_ho_id=can_ho_id,
+                ky_thang=ky_thang.strip(),
+                loai_dich_vu=loai_dich_vu,
+                chi_so_cu=chi_so_cu,
+                chi_so_moi=chi_so_moi,
+                ghi_chu_goi=ghi_chu_goi.strip() if ghi_chu_goi else None,
+            )
+            self._ctx.flush()
+            self._audit.record(
+                tai_khoan_id=actor_id,
+                hanh_dong="UPSERT",
+                doi_tuong=f"CHI_SO_DICH_VU:{row.id}",
+                du_lieu_thay_doi={
+                    "can_ho_id": can_ho_id,
+                    "ky_thang": ky_thang,
+                    "loai_dich_vu": loai_dich_vu,
+                    "usage": chi_so_moi - chi_so_cu,
+                },
+                dia_chi_ip=client_ip,
+            )
+            self._uow.commit()
+            return row
+
+    def import_meter_readings_excel(
+        self,
+        *,
+        actor_id: uuid.UUID,
+        file_bytes: bytes,
+        dry_run: bool,
+        client_ip: str | None,
+    ) -> dict[str, object]:
+        parsed, row_errors = parse_meter_readings_excel(file_bytes)
+        errors: list[BillingImportError] = list(row_errors)
+        resolved: list[tuple[int, str, str, int, int, str | None]] = []
+
+        with self._uow:
+            for row in parsed:
+                apt = self._ctx.get_apartment_by_code(row.ma_can_ho)
+                if apt is None:
+                    errors.append(
+                        BillingImportError(
+                            row.row_number, "ma_can_ho", f"Không thấy căn hộ {row.ma_can_ho}."
+                        )
+                    )
+                    continue
+                resolved.append(
+                    (
+                        apt.id,
+                        row.ky_thang,
+                        row.loai_dich_vu,
+                        row.chi_so_cu,
+                        row.chi_so_moi,
+                        row.ghi_chu_goi,
+                    )
+                )
+
+            if dry_run or errors:
+                return {
+                    "dry_run": dry_run,
+                    "committed": False,
+                    "total_rows": len(parsed) + len(row_errors),
+                    "imported_count": len(resolved) if not errors else 0,
+                    "errors": [
+                        {"row_number": e.row_number, "field": e.field, "message": e.message}
+                        for e in errors
+                    ],
+                }
+
+            for can_ho_id, ky, svc, cu, moi, note in resolved:
+                self._ctx.upsert_meter_reading(
+                    can_ho_id=can_ho_id,
+                    ky_thang=ky,
+                    loai_dich_vu=svc,
+                    chi_so_cu=cu,
+                    chi_so_moi=moi,
+                    ghi_chu_goi=note,
+                )
+            self._audit.record(
+                tai_khoan_id=actor_id,
+                hanh_dong="IMPORT",
+                doi_tuong="CHI_SO_DICH_VU:EXCEL",
+                du_lieu_thay_doi={"imported_count": len(resolved)},
+                dia_chi_ip=client_ip,
+            )
+            self._uow.commit()
+            return {
+                "dry_run": False,
+                "committed": True,
+                "total_rows": len(parsed),
+                "imported_count": len(resolved),
+                "errors": [],
+            }
+
+    # ── Sprint 4: Import Công nợ tồn đầu kỳ (UC20 Bước 4) ────────────────────────
+
+    def import_opening_debts_excel(
+        self,
+        *,
+        actor_id: uuid.UUID,
+        file_bytes: bytes,
+        dry_run: bool,
+        client_ip: str | None,
+    ) -> dict[str, object]:
+        parsed, row_errors = parse_opening_debt_excel(file_bytes)
+        errors: list[BillingImportError] = list(row_errors)
+        resolved: list[tuple[int, int, date]] = []
+
+        with self._uow:
+            for row in parsed:
+                hk = self._ctx.get_household_by_code(row.ma_ho_khau)
+                if hk is None:
+                    errors.append(
+                        BillingImportError(
+                            row.row_number, "ma_ho_khau", f"Không thấy hộ khẩu {row.ma_ho_khau}."
+                        )
+                    )
+                    continue
+                resolved.append((hk.id, row.so_tien_ton_no_vnd, row.ngay_chot_so))
+
+            if dry_run or errors or not resolved:
+                return {
+                    "dry_run": dry_run,
+                    "committed": False,
+                    "total_rows": len(parsed) + len(row_errors),
+                    "imported_count": len(resolved) if not errors else 0,
+                    "errors": [
+                        {"row_number": e.row_number, "field": e.field, "message": e.message}
+                        for e in errors
+                    ],
+                }
+
+            kt = next(
+                (k for k in self._khoan_thu.list_all() if k.ten_khoan_thu == "Công nợ tồn đầu kỳ"),
+                None,
+            )
+            if kt is None:
+                kt = KhoanThuORM(
+                    ten_khoan_thu="Công nợ tồn đầu kỳ",
+                    loai="BAT_BUOC",
+                    cach_tinh="CO_DINH",
+                    don_gia_mac_dinh=0,
+                    don_vi="VNĐ",
+                    is_active=True,
+                )
+                self._khoan_thu.add(kt)
+                self._ctx.flush()
+
+            cutoff_date = resolved[0][2]
+            dot = DotThuORM(
+                ten_dot="Công nợ tồn đầu kỳ trước Go-live",
+                ky_thang=cutoff_date.strftime("%Y-%m"),
+                ngay_bat_dau=cutoff_date,
+                han_nop=cutoff_date,
+                trang_thai="DANG_THU",
+            )
+            self._dot_thu.add(dot)
+            self._ctx.flush()
+            self._dot_thu.add_dot_item(
+                DotThuKhoanThuORM(dot_thu_id=dot.id, khoan_thu_id=kt.id, don_gia_ap_dung=0)
+            )
+
+            for hk_id, amt, _d in resolved:
+                self._cong_no.add(
+                    CongNoHoKhauORM(
+                        dot_thu_id=dot.id,
+                        ho_khau_id=hk_id,
+                        khoan_thu_id=kt.id,
+                        so_tien_phai_nop=amt,
+                        so_tien_da_nop=0,
+                        trang_thai="CHUA_NOP",
+                    )
+                )
+
+            self._audit.record(
+                tai_khoan_id=actor_id,
+                hanh_dong="IMPORT",
+                doi_tuong=f"DOT_THU:{dot.id}",
+                du_lieu_thay_doi={"opening_debts": len(resolved)},
+                dia_chi_ip=client_ip,
+            )
+            self._uow.commit()
+            return {
+                "dry_run": False,
+                "committed": True,
+                "total_rows": len(parsed),
+                "imported_count": len(resolved),
+                "errors": [],
+            }
