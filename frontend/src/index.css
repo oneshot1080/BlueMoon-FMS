@@ -101,7 +101,12 @@ input::placeholder {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 6px;
+  gap: 8px;
+}
+
+.bm-sider-menu .bm-menu-dual > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bm-sider-menu .bm-menu-trail {
@@ -151,7 +156,12 @@ input::placeholder {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 6px;
+  gap: 8px;
+}
+
+.bm-sider-menu .bm-menu-dual > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bm-sider-menu .bm-menu-trail {

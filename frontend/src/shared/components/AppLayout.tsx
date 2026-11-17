@@ -76,7 +76,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
-      <Sider width={240} theme="dark">
+      <Sider width={264} theme="dark">
         <div style={{ padding: "16px", color: "#fff", fontWeight: 700, fontSize: 16 }}>
           BlueMoon-FMS
         </div>
