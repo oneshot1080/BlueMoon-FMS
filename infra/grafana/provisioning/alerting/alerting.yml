@@ -43,6 +43,8 @@ groups:
               conditions:
                 - evaluator: { type: lt, params: [1] }
         for: 1m
+        noDataState: Alerting
+        execErrState: Error
         annotations:
           summary: "FastAPI backend /metrics unreachable for >= 1 minute."
       - uid: bluemoon-5xx-spike
@@ -53,7 +55,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: prometheus
             model:
-              expr: sum(rate(bluemoon_http_requests_total{status=~"5.."}[5m]))
+              expr: sum(rate(bluemoon_http_requests_total{status=~"5.."}[5m])) or vector(0)
           - refId: C
             datasourceUid: __expr__
             model:
@@ -62,5 +64,7 @@ groups:
               conditions:
                 - evaluator: { type: gt, params: [0.05] }
         for: 1m
+        noDataState: OK
+        execErrState: Error
         annotations:
           summary: "BlueMoon-FMS HTTP 5xx error rate exceeded threshold."
