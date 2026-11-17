@@ -1,0 +1,23 @@
+.bm-login-card {
+  width: 420px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.bm-login-card .ant-card-body {
+  padding: 28px 32px;
+}
+
+.bm-login-title {
+  text-align: center;
+  color: #1f4e79;
+  margin-top: 0;
+  margin-bottom: 24px;
+  letter-spacing: -0.02em;
+}
+
+.bm-login-form .ant-form-item-label > label {
+  color: #334155;
+  font-weight: 500;
+}

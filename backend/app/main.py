@@ -7,6 +7,11 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from app.config.settings import Settings
+from app.modules.audit.adapters.inbound.router import router as audit_router
+from app.modules.billing.adapters.inbound.router import router as billing_router
+from app.modules.identity.adapters.inbound.router import router as identity_router
+from app.modules.reporting.adapters.inbound.router import router as reporting_router
+from app.modules.residence.adapters.inbound.router import router as residence_router
 from app.shared.adapters.logging.loki_json import configure_json_logging
 from app.shared.domain.exceptions import DomainException
 
@@ -26,12 +31,15 @@ HTTP_LATENCY = Histogram(
 
 settings = Settings()
 
+_is_prod = settings.app_env.lower() == "production"
+
 app = FastAPI(
     title="BlueMoon-FMS API",
-    version="0.1.0",
+    version="0.2.0",
     description="Hệ thống Quản lý Thu phí Chung cư BlueMoon (Modular Hexagonal Monolith)",
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url=None if _is_prod else "/api/docs",
+    redoc_url=None if _is_prod else "/api/redoc",
+    openapi_url=None if _is_prod else "/api/openapi.json",
 )
 
 
@@ -62,8 +70,16 @@ async def domain_exception_handler(_: Request, exc: DomainException) -> JSONResp
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 
-@app.get("/api/v1/health", tags=["System"])
+app.include_router(identity_router)
+app.include_router(audit_router)
+app.include_router(residence_router)
+app.include_router(billing_router)
+app.include_router(reporting_router)
+
+
+@app.get("/api/v1/health", tags=["System"], summary="Kiểm tra trạng thái API")
 def health_check() -> dict[str, str]:
+    """Trả về trạng thái hoạt động của dịch vụ FastAPI cho Docker healthcheck."""
     return {"status": "ok", "service": settings.app_name, "env": settings.app_env}
 
 

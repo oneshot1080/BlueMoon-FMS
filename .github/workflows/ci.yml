@@ -1,4 +1,4 @@
-name: CI (Backend & Frontend)
+name: CI/CD Security & Minimal Image Build
 
 on:
   pull_request:
@@ -6,9 +6,12 @@ on:
   push:
     branches: [develop, main]
 
+permissions:
+  contents: read
+
 jobs:
   backend:
-    name: Backend Lint & Unit Tests (Python 3.12)
+    name: Backend Lint, SAST & Unit Tests (Python 3.12)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,8 +24,10 @@ jobs:
         run: uv python install 3.12
       - name: Install dependencies
         run: uv sync --dev
-      - name: Ruff lint & format check
+      - name: Ruff lint check
         run: uv run ruff check app tests
+      - name: Bandit SAST scan
+        run: uvx bandit -r app -ll -q
       - name: Pytest unit tests (domain & application >= 70% coverage)
         run: uv run pytest tests/unit --cov=app/shared/domain --cov=app/modules --cov-report=term-missing
 
@@ -36,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
@@ -45,3 +50,83 @@ jobs:
         run: npx tsc --noEmit
       - name: Build production bundle
         run: npm run build
+
+  security-precheck:
+    name: Secrets (Gitleaks) & Lockfile/IaC (Trivy FS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks commit history secret scan
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 detect \
+            --source /repo --no-banner --redact
+      - name: Trivy FS, Lockfile & Dockerfile/Compose scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  build-and-scan-images:
+    name: Build Minimal Docker Images & Scan CVEs
+    needs: [backend, frontend, security-precheck]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: ./backend
+            dockerfile: ./backend/Dockerfile
+          - name: nginx
+            context: .
+            dockerfile: ./infra/nginx/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build minimal image locally (without pushing)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          tags: bluemoon-${{ matrix.name }}:${{ github.sha }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: Trivy scan built image
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: image
+          image-ref: bluemoon-${{ matrix.name }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR (main branch push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push verified image to GHCR (main branch push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          IMAGE="ghcr.io/${{ github.repository_owner }}/bluemoon-${{ matrix.name }}"
+          docker tag "bluemoon-${{ matrix.name }}:${{ github.sha }}" "${IMAGE}:${{ github.sha }}"
+          docker tag "bluemoon-${{ matrix.name }}:${{ github.sha }}" "${IMAGE}:latest"
+          docker push "${IMAGE}:${{ github.sha }}"
+          docker push "${IMAGE}:latest"

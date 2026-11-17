@@ -6,10 +6,23 @@ services:
     container_name: bluemoon_nginx
     restart: always
     ports:
-      - "80:80"
-      - "443:443"
+      - "80:8080"
+      - "443:8443"
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:noexec,nosuid,size=32m
+      - /tmp:noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     depends_on:
       api:
         condition: service_healthy
@@ -34,6 +47,13 @@ services:
       - jwt_secret
       - db_password
       - smtp_password
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
     depends_on:
       db:
         condition: service_healthy
@@ -51,6 +71,8 @@ services:
     image: postgres:16-alpine
     container_name: bluemoon_db
     restart: always
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-bluemoon_fms}
       POSTGRES_USER: ${POSTGRES_USER:-bluemoon_app}
@@ -145,6 +167,7 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      DISCORD_WEBHOOK_URL: "${DISCORD_WEBHOOK_URL:-https://discord.com/api/webhooks/000000000000000000/placeholder}"
     secrets:
       - grafana_admin_password
     volumes:

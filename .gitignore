@@ -15,7 +15,8 @@ secrets/
 *.sql.gz.age
 data/real_cccd/
 *.xlsx
-!templates/*.xlsx
+!templates/
+!templates/**/*.xlsx
 
 # Python / Backend
 __pycache__/

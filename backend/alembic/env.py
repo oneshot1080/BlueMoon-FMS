@@ -42,6 +42,9 @@ target_metadata = Base.metadata
 
 
 def _get_database_url() -> str:
+    configured = config.get_main_option("sqlalchemy.url")
+    if configured:
+        return configured
     settings = Settings()
     secrets = DockerSecretProvider(settings.secrets_dir)
     return settings.build_database_url(secrets.get_secret("db_password"))
