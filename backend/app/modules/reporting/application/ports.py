@@ -1,13 +1,12 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
 
-from app.modules.billing.adapters.outbound.models import DotThuORM
-from app.modules.reporting.adapters.outbound.models import LichSuNhacNoORM
+from app.modules.reporting.domain.entities import PeriodSummary, ReminderLogEntry
 from app.modules.reporting.domain.exporters import BillingReportRow, ResidentReportRow
 from app.modules.reporting.domain.outbox_policy import DebtorTarget
 
 
-class ReportingQueryPort(ABC):
+class BillingStatsQueryPort(ABC):
     @abstractmethod
     def get_billing_summary_stats(self, *, dot_thu_id: int | None = None) -> dict[str, object]: ...
 
@@ -19,8 +18,10 @@ class ReportingQueryPort(ABC):
     @abstractmethod
     def list_resident_report_rows(self) -> list[ResidentReportRow]: ...
 
+
+class ReminderPeriodQueryPort(ABC):
     @abstractmethod
-    def get_dot_thu(self, dot_thu_id: int) -> DotThuORM | None: ...
+    def get_period_summary(self, dot_thu_id: int) -> PeriodSummary | None: ...
 
     @abstractmethod
     def list_debtors_for_period(self, dot_thu_id: int) -> list[DebtorTarget]: ...
@@ -31,16 +32,21 @@ class ReminderOutboxPort(ABC):
     def count_sent_since(self, since: datetime) -> int: ...
 
     @abstractmethod
-    def add(self, entry: LichSuNhacNoORM) -> None: ...
+    def create_entry(
+        self,
+        *,
+        dot_thu_id: int,
+        ho_khau_id: int,
+        email_nhan: str,
+        tong_no_nhac: int,
+        trang_thai: str,
+    ) -> ReminderLogEntry: ...
 
     @abstractmethod
-    def get_by_id(self, entry_id: int) -> LichSuNhacNoORM | None: ...
+    def update_status(self, entry_id: int, trang_thai: str) -> None: ...
 
     @abstractmethod
-    def list_by_dot_thu(self, dot_thu_id: int) -> list[LichSuNhacNoORM]: ...
-
-    @abstractmethod
-    def flush(self) -> None: ...
+    def list_by_dot_thu(self, dot_thu_id: int) -> list[ReminderLogEntry]: ...
 
 
 class EmailSenderPort(ABC):

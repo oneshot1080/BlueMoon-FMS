@@ -3,13 +3,14 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.modules.reporting.adapters.outbound.models import LichSuNhacNoORM
 from app.modules.reporting.application.ports import (
+    BillingStatsQueryPort,
     DocumentExporterPort,
     EmailSenderPort,
     ReminderOutboxPort,
-    ReportingQueryPort,
+    ReminderPeriodQueryPort,
 )
+from app.modules.reporting.domain.entities import ReminderLogEntry
 from app.modules.reporting.domain.outbox_policy import (
     build_reminder_outbox_plan,
     render_reminder_email,
@@ -25,7 +26,8 @@ class ReportingUseCases:
         self,
         *,
         uow: UnitOfWorkPort,
-        query: ReportingQueryPort,
+        stats_query: BillingStatsQueryPort,
+        reminder_query: ReminderPeriodQueryPort,
         outbox: ReminderOutboxPort,
         audit: AuditPort,
         exporter: DocumentExporterPort,
@@ -36,7 +38,8 @@ class ReportingUseCases:
         reminder_subject_prefix: str = "[BlueMoon-FMS]",
     ) -> None:
         self._uow = uow
-        self._query = query
+        self._stats_query = stats_query
+        self._reminder_query = reminder_query
         self._outbox = outbox
         self._audit = audit
         self._exporter = exporter
@@ -48,11 +51,11 @@ class ReportingUseCases:
 
     def get_billing_stats(self, *, dot_thu_id: int | None = None) -> dict[str, object]:
         with self._uow:
-            return self._query.get_billing_summary_stats(dot_thu_id=dot_thu_id)
+            return self._stats_query.get_billing_summary_stats(dot_thu_id=dot_thu_id)
 
     def export_billing_xlsx(self, *, dot_thu_id: int | None = None) -> bytes:
         with self._uow:
-            rows = self._query.list_billing_report_rows(dot_thu_id=dot_thu_id)
+            rows = self._stats_query.list_billing_report_rows(dot_thu_id=dot_thu_id)
         return self._exporter.export_billing_excel(
             rows,
             title=f"BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ – {self._building_name.upper()}",
@@ -60,7 +63,7 @@ class ReportingUseCases:
 
     def export_billing_pdf(self, *, dot_thu_id: int | None = None) -> bytes:
         with self._uow:
-            rows = self._query.list_billing_report_rows(dot_thu_id=dot_thu_id)
+            rows = self._stats_query.list_billing_report_rows(dot_thu_id=dot_thu_id)
         return self._exporter.export_billing_pdf(
             rows,
             title=f"BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ – {self._building_name.upper()}",
@@ -68,15 +71,15 @@ class ReportingUseCases:
 
     def export_residents_xlsx(self) -> bytes:
         with self._uow:
-            rows = self._query.list_resident_report_rows()
+            rows = self._stats_query.list_resident_report_rows()
         return self._exporter.export_residents_excel(
             rows,
             title=f"DANH SÁCH NHÂN KHẨU – {self._building_name.upper()}",
         )
 
-    def list_reminders(self, *, dot_thu_id: int) -> list[LichSuNhacNoORM]:
+    def list_reminders(self, *, dot_thu_id: int) -> list[ReminderLogEntry]:
         with self._uow:
-            if self._query.get_dot_thu(dot_thu_id) is None:
+            if self._reminder_query.get_period_summary(dot_thu_id) is None:
                 raise NotFoundError("Không tìm thấy đợt thu.")
             return self._outbox.list_by_dot_thu(dot_thu_id)
 
@@ -88,11 +91,11 @@ class ReportingUseCases:
         day_start = now - timedelta(hours=24)
 
         with self._uow:
-            dot = self._query.get_dot_thu(dot_thu_id)
+            dot = self._reminder_query.get_period_summary(dot_thu_id)
             if dot is None:
                 raise NotFoundError("Không tìm thấy đợt thu.")
 
-            debtors = self._query.list_debtors_for_period(dot_thu_id)
+            debtors = self._reminder_query.list_debtors_for_period(dot_thu_id)
             sent_today = self._outbox.count_sent_since(day_start)
             planned, remaining_quota = build_reminder_outbox_plan(
                 dot_trang_thai=dot.trang_thai,
@@ -106,15 +109,13 @@ class ReportingUseCases:
             no_email_count = 0
 
             for item in planned:
-                entry = LichSuNhacNoORM(
+                entry = self._outbox.create_entry(
                     dot_thu_id=dot.id,
                     ho_khau_id=item.ho_khau_id,
                     email_nhan=item.email_nhan or "N/A",
                     tong_no_nhac=item.tong_no_nhac,
                     trang_thai=item.trang_thai,
                 )
-                self._outbox.add(entry)
-                self._outbox.flush()
                 if item.trang_thai == "DANG_CHO":
                     queued_count += 1
                     subj, body = render_reminder_email(
@@ -174,9 +175,7 @@ async def process_outbox_jobs(
             new_status = "LOI_GUI"
 
         uow = uow_factory()
-        repo = outbox_repo_factory(uow)
+        repo: ReminderOutboxPort = outbox_repo_factory(uow)
         with uow:
-            row = repo.get_by_id(entry_id)
-            if row is not None:
-                row.trang_thai = new_status
-                uow.commit()
+            repo.update_status(entry_id, new_status)
+            uow.commit()

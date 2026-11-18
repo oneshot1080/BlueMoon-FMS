@@ -101,7 +101,7 @@ def get_current_user(
             raise ForbiddenError("Tài khoản đã bị khóa hoặc không tồn tại.")
 
         if should_touch_activity(last_activity_at=last_act, now=now):
-            session_row.last_activity_at = now
+            sessions.touch_activity(jti, now)
             uow.commit()
 
         return AuthenticatedUser(

@@ -104,9 +104,11 @@ class AppContainer:
 
     def build_reporting_use_cases(self, runtime_cfg: dict[str, str]) -> ReportingUseCases:
         uow = self.create_uow()
+        query = PostgresReportingQuery(uow)
         return ReportingUseCases(
             uow=uow,
-            query=PostgresReportingQuery(uow),
+            stats_query=query,
+            reminder_query=query,
             outbox=PostgresReminderOutboxRepository(uow),
             audit=PostgresAuditAdapter(uow),
             exporter=OpenpyxlReportLabExporter(),
