@@ -113,15 +113,16 @@ run_trivy_image() {
   fi
 }
 
-echo "=== [1/4] Backend: Ruff, Bandit SAST & Unit Tests ==="
+echo "=== [1/4] Backend: Ruff, Architecture Policy, Bandit SAST & Unit Tests ==="
 (
   cd "$ROOT_DIR/backend"
-  uv run ruff check app tests
+  uv run ruff check app tests scripts
+  uv run python scripts/check_architecture.py
   uvx bandit -r app -ll -q
   uv run pytest tests/unit --cov=app/shared/domain --cov=app/modules --cov-report=term-missing
 )
 
-echo "=== [2/4] Frontend: TypeScript & Production Build ==="
+echo "=== [2/4] Frontend: TypeScript, ESLint Boundaries & Production Build ==="
 TSBUILDINFO_CLEAN=false
 if git -C "$ROOT_DIR" diff --quiet -- frontend/tsconfig.tsbuildinfo 2>/dev/null; then
   TSBUILDINFO_CLEAN=true
@@ -129,6 +130,7 @@ fi
 (
   cd "$ROOT_DIR/frontend"
   npx tsc --noEmit
+  npm run lint
   npm run build
 )
 if [[ "$TSBUILDINFO_CLEAN" == true ]]; then

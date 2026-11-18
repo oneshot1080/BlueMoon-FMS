@@ -1,88 +1,113 @@
-"""Automated AST checks enforcing Modular Hexagonal Architecture & DIP boundaries."""
+"""Automated AST & policy checks enforcing Modular Hexagonal Architecture & SOLID boundaries."""
 
-import ast
-import sys
 from pathlib import Path
 
-APP_ROOT = Path(__file__).resolve().parents[2] / "app"
-STDLIB_NAMES = frozenset(sys.stdlib_module_names) | {"__future__"}
+from scripts.check_architecture import analyze_architecture, format_violation
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+APP_ROOT = BACKEND_ROOT / "app"
+BASELINE_PATH = BACKEND_ROOT / "scripts" / "arch_baseline.json"
 
 
-def _iter_imported_modules(file_path: Path) -> list[str]:
-    tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
-    modules: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            modules.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module is not None:
-            modules.append(node.module)
-    return modules
+def test_real_codebase_has_zero_architecture_errors() -> None:
+    """Real codebase must have 0 blocking hexagonal boundary or cycle errors."""
+    violations = analyze_architecture(APP_ROOT, baseline_path=BASELINE_PATH)
+    errors = [v for v in violations if v.severity == "error"]
+    assert not errors, "\n".join(format_violation(e) for e in errors)
 
 
-def _module_owner(rel_parts: tuple[str, ...]) -> str | None:
-    if len(rel_parts) >= 2 and rel_parts[0] == "modules":
-        return rel_parts[1]
-    if len(rel_parts) >= 1 and rel_parts[0] == "shared":
-        return "shared"
-    return None
+def test_ports_cannot_import_adapters_or_frameworks(tmp_path: Path) -> None:
+    """Ports live in application/ and may only depend on domain/stdlib, never adapters."""
+    mod_dir = tmp_path / "modules" / "demo" / "application"
+    mod_dir.mkdir(parents=True)
+    (mod_dir / "ports.py").write_text(
+        "from app.modules.demo.adapters.outbound.pg_repos import DemoRepo\n",
+        encoding="utf-8",
+    )
+    violations = analyze_architecture(tmp_path)
+    rules = {(v.severity, v.rule) for v in violations}
+    assert ("error", "PORT_INWARD_ONLY") in rules
 
 
-def test_domain_layers_have_only_stdlib_and_domain_imports() -> None:
-    """Rule 1: domain/ files contain pure Python (no FastAPI, SQLAlchemy, openpyxl, etc.)."""
-    violations: list[str] = []
-    for py_file in sorted(APP_ROOT.rglob("*.py")):
-        rel = py_file.relative_to(APP_ROOT)
-        if "domain" not in rel.parts or py_file.name == "__init__.py":
-            continue
-        owner = _module_owner(rel.parts)
-        for mod in _iter_imported_modules(py_file):
-            top = mod.split(".")[0]
-            if top in STDLIB_NAMES:
-                continue
-            if mod.startswith("app.shared.domain"):
-                continue
-            if owner and owner != "shared" and mod.startswith(f"app.modules.{owner}.domain"):
-                continue
-            violations.append(f"{rel}: forbidden domain import '{mod}'")
-    assert not violations, "\n".join(violations)
+def test_domain_and_application_reject_orm_and_frameworks(tmp_path: Path) -> None:
+    """domain/ stays pure Python; application/ cannot import ORM models or FastAPI."""
+    domain_dir = tmp_path / "modules" / "demo" / "domain"
+    app_dir = tmp_path / "modules" / "demo" / "application"
+    domain_dir.mkdir(parents=True)
+    app_dir.mkdir(parents=True)
+
+    (domain_dir / "rules.py").write_text("import sqlalchemy\n", encoding="utf-8")
+    (app_dir / "service.py").write_text(
+        "from fastapi import APIRouter\n"
+        "from app.modules.demo.adapters.outbound.models import DemoORM\n",
+        encoding="utf-8",
+    )
+    violations = analyze_architecture(tmp_path)
+    rules = {(v.severity, v.rule) for v in violations}
+    assert ("error", "DOMAIN_PURE") in rules
+    assert ("error", "APP_ORM_FREE") in rules
 
 
-def test_application_and_inbound_never_import_orm_or_sqlalchemy() -> None:
-    """Rule 2: application/ and adapters/inbound/ must never depend on SQLAlchemy or *ORM models."""
-    violations: list[str] = []
-    for py_file in sorted(APP_ROOT.rglob("*.py")):
-        rel = py_file.relative_to(APP_ROOT)
-        is_app = "application" in rel.parts
-        is_inbound = "adapters" in rel.parts and "inbound" in rel.parts
-        if not (is_app or is_inbound):
-            continue
-        for mod in _iter_imported_modules(py_file):
-            top = mod.split(".")[0]
-            if top == "sqlalchemy" or mod.endswith(".models") or ".adapters.outbound.models" in mod:
-                violations.append(f"{rel}: forbidden ORM/SQLAlchemy import '{mod}'")
-            if is_app and top in {"fastapi", "starlette", "pydantic", "openpyxl", "reportlab"}:
-                violations.append(f"{rel}: forbidden framework import '{mod}' in application layer")
-    assert not violations, "\n".join(violations)
+def test_cross_module_outbound_warns_if_baselined_and_fails_if_new(tmp_path: Path) -> None:
+    """Known outbound SQL coupling emits a warning; unregistered new coupling is an error."""
+    billing_out = tmp_path / "modules" / "billing" / "adapters" / "outbound"
+    other_out = tmp_path / "modules" / "other" / "adapters" / "outbound"
+    billing_out.mkdir(parents=True)
+    other_out.mkdir(parents=True)
+
+    (billing_out / "pg_repos.py").write_text(
+        "from app.modules.residence.adapters.outbound.models import CanHoORM\n",
+        encoding="utf-8",
+    )
+    (other_out / "pg_repos.py").write_text(
+        "from app.modules.residence.adapters.outbound.models import CanHoORM\n",
+        encoding="utf-8",
+    )
+
+    baseline = tmp_path / "arch_baseline.json"
+    baseline.write_text(
+        '{"allowed_cross_module_outbound": ["modules/billing/adapters/outbound/pg_repos.py"]}',
+        encoding="utf-8",
+    )
+
+    violations = analyze_architecture(tmp_path, baseline_path=baseline)
+    by_file = {(v.file, v.severity, v.rule): v for v in violations}
+    known_key = (
+        "modules/billing/adapters/outbound/pg_repos.py",
+        "warning",
+        "CROSS_MODULE_OUTBOUND",
+    )
+    new_key = (
+        "modules/other/adapters/outbound/pg_repos.py",
+        "error",
+        "CROSS_MODULE_OUTBOUND",
+    )
+    assert known_key in by_file
+    assert new_key in by_file
+
+    gha_warn = format_violation(by_file[known_key], github_actions=True)
+    assert gha_warn.startswith(
+        "::warning file=backend/app/modules/billing/adapters/outbound/pg_repos.py,"
+    )
 
 
-def test_no_cross_module_outbound_adapter_imports_outside_bootstrap_and_pg_repos() -> None:
-    """Rule 3: domain, application, and inbound layers never touch another module's outbound."""
-    violations: list[str] = []
-    for py_file in sorted(APP_ROOT.rglob("*.py")):
-        rel = py_file.relative_to(APP_ROOT)
-        if (
-            "domain" not in rel.parts
-            and "application" not in rel.parts
-            and "inbound" not in rel.parts
-        ):
-            continue
-        owner = _module_owner(rel.parts)
-        for mod in _iter_imported_modules(py_file):
-            parts = mod.split(".")
-            if len(parts) >= 5 and parts[0] == "app" and parts[1] == "modules":
-                target_module = parts[2]
-                if target_module != owner and parts[3] == "adapters" and parts[4] == "outbound":
-                    violations.append(
-                        f"{rel}: cross-module outbound import '{mod}' outside composition root"
-                    )
-    assert not violations, "\n".join(violations)
+def test_module_cycles_fail_hard_and_size_smells_warn(tmp_path: Path) -> None:
+    """Module cycles fail hard; oversized files emit soft warnings without failing."""
+    a_out = tmp_path / "modules" / "alpha" / "adapters" / "outbound"
+    b_out = tmp_path / "modules" / "beta" / "adapters" / "outbound"
+    a_out.mkdir(parents=True)
+    b_out.mkdir(parents=True)
+
+    (a_out / "x.py").write_text(
+        "from app.modules.beta.adapters.outbound.y import Y\n" + ("# pad\n" * 405),
+        encoding="utf-8",
+    )
+    (b_out / "y.py").write_text(
+        "from app.modules.alpha.adapters.outbound.x import X\n",
+        encoding="utf-8",
+    )
+
+    violations = analyze_architecture(tmp_path)
+    rules = {(v.severity, v.rule) for v in violations}
+    assert ("error", "NO_MODULE_CYCLES") in rules
+    assert ("warning", "FILE_SIZE_BUDGET") in rules

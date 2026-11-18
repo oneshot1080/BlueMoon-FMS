@@ -25,7 +25,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --dev
       - name: Ruff lint check
-        run: uv run ruff check app tests
+        run: uv run ruff check app tests scripts
+      - name: Architecture boundary check (errors fail, smells warn)
+        run: uv run python scripts/check_architecture.py
       - name: Bandit SAST scan
         run: uvx bandit -r app -ll -q
       - name: Pytest unit tests (domain & application >= 70% coverage)
@@ -48,6 +50,8 @@ jobs:
         run: npm ci
       - name: TypeScript type check
         run: npx tsc --noEmit
+      - name: ESLint architecture & size check
+        run: npm run lint
       - name: Build production bundle
         run: npm run build
 

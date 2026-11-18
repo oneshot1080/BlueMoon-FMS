@@ -1,0 +1,21 @@
+repos:
+  - repo: local
+    hooks:
+      - id: backend-ruff
+        name: Backend Ruff lint
+        entry: bash -c 'cd backend && uv run ruff check app tests scripts'
+        language: system
+        pass_filenames: false
+        files: ^backend/.*\.py$
+      - id: backend-architecture
+        name: Backend Hexagonal Architecture check
+        entry: bash -c 'cd backend && uv run python scripts/check_architecture.py'
+        language: system
+        pass_filenames: false
+        files: ^backend/app/.*\.py$
+      - id: frontend-lint-and-tsc
+        name: Frontend TypeScript & ESLint boundaries
+        entry: bash -c 'cd frontend && npx tsc --noEmit && npm run lint'
+        language: system
+        pass_filenames: false
+        files: ^frontend/src/.*\.(ts|tsx)$

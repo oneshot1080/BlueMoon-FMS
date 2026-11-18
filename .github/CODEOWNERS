@@ -1,0 +1,9 @@
+# Guard architectural policy rules and composition root against unreviewed changes.
+# Replace @bluemoon-maintainers with your GitHub handle/team when enabling Branch Protection.
+/AGENT.md                                               @bluemoon-maintainers
+/backend/app/bootstrap.py                               @bluemoon-maintainers
+/backend/scripts/check_architecture.py                  @bluemoon-maintainers
+/backend/scripts/arch_baseline.json                     @bluemoon-maintainers
+/backend/tests/unit/test_architecture_boundaries.py     @bluemoon-maintainers
+/frontend/eslint.config.js                              @bluemoon-maintainers
+/.github/workflows/ci.yml                               @bluemoon-maintainers
