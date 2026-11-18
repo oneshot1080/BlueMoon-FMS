@@ -1,7 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.modules.identity.adapters.outbound.models import PhienDangNhapORM, TaiKhoanORM
 from app.modules.identity.application.ports import (
     PasswordHasherPort,
     PolicyEnginePort,
@@ -9,6 +8,7 @@ from app.modules.identity.application.ports import (
     TokenServicePort,
     UserRepositoryPort,
 )
+from app.modules.identity.domain.entities import AuthSession, UserAccount
 from app.modules.identity.domain.session_policy import (
     VALID_ROLES,
     check_login_lockout,
@@ -50,7 +50,7 @@ class IdentityUseCases:
         self._lockout_minutes = lockout_minutes
         self._session_hours = session_hours
 
-    def login(self, *, email: str, password: str, client_ip: str | None) -> tuple[str, TaiKhoanORM]:
+    def login(self, *, email: str, password: str, client_ip: str | None) -> tuple[str, UserAccount]:
         now = datetime.now(UTC)
         with self._uow:
             user = self._users.get_by_email(email.strip().lower())
@@ -66,6 +66,7 @@ class IdentityUseCases:
                 user.failed_attempts += 1
                 if user.failed_attempts >= self._max_failed:
                     user.locked_until = now + timedelta(minutes=self._lockout_minutes)
+                self._users.save(user)
                 self._uow.commit()
                 if user.locked_until and now < user.locked_until:
                     raise ForbiddenError("Tài khoản tạm khóa 15 phút do đăng nhập sai quá 5 lần.")
@@ -73,9 +74,10 @@ class IdentityUseCases:
 
             user.failed_attempts = 0
             user.locked_until = None
+            self._users.save(user)
             jti = uuid.uuid4()
             expires_at = now + timedelta(hours=self._session_hours)
-            session_row = PhienDangNhapORM(
+            session_row = AuthSession(
                 id=uuid.uuid4(),
                 tai_khoan_id=user.id,
                 jti=jti,
@@ -99,9 +101,7 @@ class IdentityUseCases:
     def logout(self, *, user_id: uuid.UUID, jti: uuid.UUID, client_ip: str | None) -> None:
         now = datetime.now(UTC)
         with self._uow:
-            session_row = self._sessions.get_by_jti(jti)
-            if session_row is not None and session_row.revoked_at is None:
-                session_row.revoked_at = now
+            self._sessions.mark_revoked(jti, now)
             self._audit.record(
                 tai_khoan_id=user_id,
                 hanh_dong="LOGOUT",
@@ -127,6 +127,7 @@ class IdentityUseCases:
             if not self._hasher.verify(old_password, user.hashed_password):
                 raise ValidationError("Mật khẩu hiện tại không đúng.")
             user.hashed_password = self._hasher.hash(new_password)
+            self._users.save(user)
             self._sessions.revoke_all_for_user(user_id, now)
             self._audit.record(
                 tai_khoan_id=user_id,
@@ -137,7 +138,7 @@ class IdentityUseCases:
             )
             self._uow.commit()
 
-    def list_users(self) -> list[TaiKhoanORM]:
+    def list_users(self) -> list[UserAccount]:
         with self._uow:
             return self._users.list_all()
 
@@ -150,7 +151,7 @@ class IdentityUseCases:
         ho_ten: str,
         vai_tro: str,
         client_ip: str | None,
-    ) -> TaiKhoanORM:
+    ) -> UserAccount:
         if vai_tro not in VALID_ROLES:
             raise ValidationError("Vai trò không hợp lệ (chỉ chấp nhận ADMIN, TO_TRUONG, KE_TOAN).")
         validate_password_strength(password)
@@ -158,7 +159,7 @@ class IdentityUseCases:
         with self._uow:
             if self._users.get_by_email(clean_email) is not None:
                 raise ConflictError(f"Email '{clean_email}' đã tồn tại trong hệ thống.")
-            user = TaiKhoanORM(
+            user = UserAccount(
                 id=uuid.uuid4(),
                 email=clean_email,
                 hashed_password=self._hasher.hash(password),
@@ -188,7 +189,7 @@ class IdentityUseCases:
         vai_tro: str | None,
         is_active: bool | None,
         client_ip: str | None,
-    ) -> TaiKhoanORM:
+    ) -> UserAccount:
         if vai_tro is not None and vai_tro not in VALID_ROLES:
             raise ValidationError("Vai trò không hợp lệ.")
         now = datetime.now(UTC)
@@ -218,6 +219,7 @@ class IdentityUseCases:
                     changes["unlocked"] = True
             if role_changed:
                 self._sessions.revoke_all_for_user(target_user_id, now)
+            self._users.save(user)
 
             self._audit.record(
                 tai_khoan_id=actor_id,

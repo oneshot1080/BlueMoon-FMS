@@ -4,11 +4,11 @@ from io import BytesIO
 import pytest
 from openpyxl import Workbook
 
-from app.modules.residence.domain.excel_migration import (
-    RESIDENCE_IMPORT_HEADERS,
+from app.modules.residence.adapters.outbound.excel_adapter import (
     build_migration_template_bytes,
     parse_residence_excel,
 )
+from app.modules.residence.domain.excel_migration import RESIDENCE_IMPORT_HEADERS
 from app.modules.residence.domain.rules import (
     classify_age_group,
     compute_resident_demographics,

@@ -1,37 +1,44 @@
+import uuid
 from abc import ABC, abstractmethod
 from datetime import date
 
-from app.modules.residence.adapters.outbound.models import (
-    CanHoORM,
-    HoKhauORM,
-    LichSuHoKhauORM,
-    NhanKhauORM,
-    TamTruTamVangORM,
+from app.modules.residence.domain.entities import (
+    Apartment,
+    Household,
+    HouseholdHistory,
+    Resident,
+    TempResidenceRecord,
 )
+from app.modules.residence.domain.excel_migration import ImportRowError, ParsedResidenceRow
 
 
 class CanHoRepositoryPort(ABC):
     @abstractmethod
-    def get_by_id(self, can_ho_id: int) -> CanHoORM | None: ...
+    def get_by_id(self, can_ho_id: int) -> Apartment | None: ...
 
     @abstractmethod
-    def get_by_code(self, ma_can_ho: str) -> CanHoORM | None: ...
+    def get_by_code(self, ma_can_ho: str) -> Apartment | None: ...
 
     @abstractmethod
     def list_all(
         self, *, trang_thai: str | None = None, q: str | None = None
-    ) -> list[CanHoORM]: ...
+    ) -> list[Apartment]: ...
 
     @abstractmethod
-    def add(self, can_ho: CanHoORM) -> None: ...
+    def create(
+        self, *, ma_can_ho: str, tang: int, dien_tich_m2: float, trang_thai: str
+    ) -> Apartment: ...
+
+    @abstractmethod
+    def save(self, apartment: Apartment) -> None: ...
 
 
 class HoKhauRepositoryPort(ABC):
     @abstractmethod
-    def get_by_id(self, ho_khau_id: int) -> HoKhauORM | None: ...
+    def get_by_id(self, ho_khau_id: int) -> Household | None: ...
 
     @abstractmethod
-    def get_active_by_apartment(self, can_ho_id: int) -> HoKhauORM | None: ...
+    def get_active_by_apartment(self, can_ho_id: int) -> Household | None: ...
 
     @abstractmethod
     def count_by_apartment(self, can_ho_id: int) -> int: ...
@@ -47,30 +54,46 @@ class HoKhauRepositoryPort(ABC):
         trang_thai: str | None = None,
         page: int = 1,
         page_size: int = 20,
-    ) -> tuple[list[tuple[HoKhauORM, CanHoORM, NhanKhauORM | None]], int]: ...
+    ) -> tuple[list[tuple[Household, Apartment, Resident | None]], int]: ...
 
     @abstractmethod
-    def add(self, ho_khau: HoKhauORM) -> None: ...
+    def create(
+        self,
+        *,
+        ma_ho_khau: str,
+        can_ho_id: int,
+        chu_ho_id: int | None,
+        ngay_lap: date,
+        trang_thai: str,
+        ghi_chu: str | None,
+    ) -> Household: ...
 
     @abstractmethod
-    def add_history(self, history: LichSuHoKhauORM) -> None: ...
+    def save(self, household: Household) -> None: ...
 
     @abstractmethod
-    def list_history(self, ho_khau_id: int) -> list[LichSuHoKhauORM]: ...
+    def add_history(
+        self,
+        *,
+        ho_khau_id: int,
+        loai_bien_dong: str,
+        noi_dung: str,
+        nguoi_thuc_hien_id: uuid.UUID,
+    ) -> None: ...
 
     @abstractmethod
-    def flush(self) -> None: ...
+    def list_history(self, ho_khau_id: int) -> list[HouseholdHistory]: ...
 
 
 class NhanKhauRepositoryPort(ABC):
     @abstractmethod
-    def get_by_id(self, nhan_khau_id: int) -> NhanKhauORM | None: ...
+    def get_by_id(self, nhan_khau_id: int) -> Resident | None: ...
 
     @abstractmethod
     def exists_active_cccd_hmac(self, cccd_hmac: str, *, exclude_id: int | None = None) -> bool: ...
 
     @abstractmethod
-    def list_by_household(self, ho_khau_id: int) -> list[NhanKhauORM]: ...
+    def list_by_household(self, ho_khau_id: int) -> list[Resident]: ...
 
     @abstractmethod
     def list_paginated(
@@ -81,18 +104,34 @@ class NhanKhauRepositoryPort(ABC):
         trang_thai: str | None = None,
         page: int = 1,
         page_size: int = 20,
-    ) -> tuple[list[tuple[NhanKhauORM, HoKhauORM, CanHoORM]], int]: ...
+    ) -> tuple[list[tuple[Resident, Household, Apartment]], int]: ...
 
     @abstractmethod
-    def list_all(self) -> list[NhanKhauORM]: ...
+    def list_all(self) -> list[Resident]: ...
 
     @abstractmethod
-    def add(self, nhan_khau: NhanKhauORM) -> None: ...
+    def create(
+        self,
+        *,
+        ho_khau_id: int,
+        ho_ten: str,
+        ngay_sinh: date,
+        gioi_tinh: str,
+        so_cccd_enc: str | None,
+        so_cccd_hmac: str | None,
+        so_cccd_last4: str | None,
+        quan_he_chu_ho: str | None,
+        email_lien_he: str | None,
+        trang_thai: str,
+    ) -> Resident: ...
+
+    @abstractmethod
+    def save(self, resident: Resident) -> None: ...
 
 
 class TamTruTamVangRepositoryPort(ABC):
     @abstractmethod
-    def get_by_id(self, record_id: int) -> TamTruTamVangORM | None: ...
+    def get_by_id(self, record_id: int) -> TempResidenceRecord | None: ...
 
     @abstractmethod
     def list_paginated(
@@ -105,10 +144,33 @@ class TamTruTamVangRepositoryPort(ABC):
         as_of: date | None = None,
         page: int = 1,
         page_size: int = 20,
-    ) -> tuple[list[tuple[TamTruTamVangORM, CanHoORM, NhanKhauORM | None]], int]: ...
+    ) -> tuple[list[tuple[TempResidenceRecord, Apartment, Resident | None]], int]: ...
 
     @abstractmethod
-    def list_active(self) -> list[TamTruTamVangORM]: ...
+    def list_active(self) -> list[TempResidenceRecord]: ...
 
     @abstractmethod
-    def add(self, record: TamTruTamVangORM) -> None: ...
+    def create(
+        self,
+        *,
+        nhan_khau_id: int | None,
+        can_ho_id: int,
+        ho_ten_khach: str,
+        so_cccd_khach_enc: str | None,
+        so_cccd_khach_last4: str | None,
+        loai: str,
+        tu_ngay: date,
+        den_ngay: date,
+        ly_do: str | None,
+        trang_thai: str,
+    ) -> TempResidenceRecord: ...
+
+    @abstractmethod
+    def save(self, record: TempResidenceRecord) -> None: ...
+
+
+class ResidenceExcelParserPort(ABC):
+    @abstractmethod
+    def parse_residence(
+        self, file_bytes: bytes
+    ) -> tuple[list[ParsedResidenceRow], list[ImportRowError]]: ...

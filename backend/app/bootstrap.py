@@ -4,13 +4,48 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config.settings import Settings
+from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
+from app.modules.billing.adapters.outbound.excel_adapter import OpenpyxlBillingParser
+from app.modules.billing.adapters.outbound.pg_repos import (
+    PostgresCongNoRepository,
+    PostgresDotThuRepository,
+    PostgresHouseholdContextQuery,
+    PostgresKhoanThuRepository,
+    PostgresMeterReadingRepository,
+    PostgresPhieuThuRepository,
+    PostgresVehicleRepository,
+)
+from app.modules.billing.application.use_cases import BillingUseCases
 from app.modules.identity.adapters.outbound.casbin_service import CasbinPolicyEngine
+from app.modules.identity.adapters.outbound.pg_repos import (
+    PostgresSessionRepository,
+    PostgresUserRepository,
+)
 from app.modules.identity.adapters.outbound.security_adapters import (
     Argon2PasswordHasher,
     PyJwtTokenService,
 )
+from app.modules.identity.application.use_cases import IdentityUseCases
+from app.modules.reporting.adapters.outbound.document_exporters import OpenpyxlReportLabExporter
+from app.modules.reporting.adapters.outbound.pg_repos import (
+    PostgresReminderOutboxRepository,
+    PostgresReportingQuery,
+)
+from app.modules.reporting.adapters.outbound.smtp_adapter import SmtpMailAdapter
+from app.modules.reporting.application.ports import EmailSenderPort
+from app.modules.reporting.application.use_cases import ReportingUseCases, process_outbox_jobs
+from app.modules.residence.adapters.outbound.excel_adapter import OpenpyxlResidenceParser
+from app.modules.residence.adapters.outbound.pg_repos import (
+    PostgresCanHoRepository,
+    PostgresHoKhauRepository,
+    PostgresNhanKhauRepository,
+    PostgresTamTruTamVangRepository,
+)
+from app.modules.residence.application.use_cases import ResidenceUseCases
 from app.shared.adapters.crypto.aes_hmac import AesHmacCccdCrypto
 from app.shared.adapters.persistence.database import create_db_engine, create_db_session_factory
+from app.shared.adapters.persistence.system_settings import update_system_settings
+from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 from app.shared.adapters.secrets.docker_secret import DockerSecretProvider
 
 
@@ -24,6 +59,113 @@ class AppContainer:
     password_hasher: Argon2PasswordHasher
     token_service: PyJwtTokenService
     policy_engine: CasbinPolicyEngine
+
+    def create_uow(self) -> SQLAlchemyUnitOfWork:
+        return SQLAlchemyUnitOfWork(self.session_factory)
+
+    def build_identity_use_cases(self) -> IdentityUseCases:
+        uow = self.create_uow()
+        return IdentityUseCases(
+            uow=uow,
+            users=PostgresUserRepository(uow),
+            sessions=PostgresSessionRepository(uow),
+            audit=PostgresAuditAdapter(uow),
+            hasher=self.password_hasher,
+            tokens=self.token_service,
+            policy=self.policy_engine,
+            max_failed_attempts=self.settings.login_max_failed_attempts,
+            lockout_minutes=self.settings.login_lockout_minutes,
+            session_hours=self.settings.session_absolute_hours,
+        )
+
+    def build_residence_use_cases(self) -> ResidenceUseCases:
+        uow = self.create_uow()
+        return ResidenceUseCases(
+            uow=uow,
+            can_ho_repo=PostgresCanHoRepository(uow),
+            ho_khau_repo=PostgresHoKhauRepository(uow),
+            nhan_khau_repo=PostgresNhanKhauRepository(uow),
+            tam_tru_repo=PostgresTamTruTamVangRepository(uow),
+            crypto=self.cccd_crypto,
+            audit=PostgresAuditAdapter(uow),
+            excel_parser=OpenpyxlResidenceParser(),
+        )
+
+    def build_billing_use_cases(self) -> BillingUseCases:
+        uow = self.create_uow()
+        return BillingUseCases(
+            uow=uow,
+            khoan_thu_repo=PostgresKhoanThuRepository(uow),
+            dot_thu_repo=PostgresDotThuRepository(uow),
+            cong_no_repo=PostgresCongNoRepository(uow),
+            phieu_thu_repo=PostgresPhieuThuRepository(uow),
+            household_ctx=PostgresHouseholdContextQuery(uow),
+            vehicle_repo=PostgresVehicleRepository(uow),
+            meter_repo=PostgresMeterReadingRepository(uow),
+            audit=PostgresAuditAdapter(uow),
+            excel_parser=OpenpyxlBillingParser(),
+        )
+
+    def build_reporting_use_cases(self, runtime_cfg: dict[str, str]) -> ReportingUseCases:
+        uow = self.create_uow()
+        query = PostgresReportingQuery(uow)
+        return ReportingUseCases(
+            uow=uow,
+            stats_query=query,
+            reminder_query=query,
+            outbox=PostgresReminderOutboxRepository(uow),
+            audit=PostgresAuditAdapter(uow),
+            exporter=OpenpyxlReportLabExporter(),
+            daily_quota=int(runtime_cfg.get("smtp_daily_quota", self.settings.smtp_daily_quota)),
+            rate_limit_per_sec=self.settings.smtp_rate_limit_per_sec,
+            building_name=runtime_cfg.get("building_name", self.settings.building_name),
+            management_board_name=runtime_cfg.get(
+                "management_board_name", self.settings.management_board_name
+            ),
+            reminder_subject_prefix=runtime_cfg.get(
+                "reminder_subject_prefix", self.settings.reminder_subject_prefix
+            ),
+        )
+
+    def build_email_sender(self, runtime_cfg: dict[str, str]) -> EmailSenderPort:
+        try:
+            smtp_pw = self.secrets.get_secret("smtp_password")
+        except Exception:
+            smtp_pw = None
+        return SmtpMailAdapter(
+            host=runtime_cfg.get("smtp_host", self.settings.smtp_host),
+            port=int(runtime_cfg.get("smtp_port", self.settings.smtp_port)),
+            from_email=runtime_cfg.get("smtp_from_email", self.settings.smtp_from_email),
+            password=smtp_pw,
+        )
+
+    def update_system_settings_with_audit(
+        self, *, actor_id: object, updates: dict[str, str], client_ip: str | None
+    ) -> dict[str, str]:
+        uow = self.create_uow()
+        with uow:
+            assert uow.session is not None
+            updated = update_system_settings(uow.session, cfg=self.settings, updates=updates)
+            PostgresAuditAdapter(uow).record(
+                tai_khoan_id=actor_id,  # type: ignore[arg-type]
+                hanh_dong="UPDATE",
+                doi_tuong="CAU_HINH_HE_THONG",
+                du_lieu_thay_doi={"keys": sorted(updates.keys())},
+                dia_chi_ip=client_ip,
+            )
+            uow.commit()
+            return updated
+
+    async def run_outbox_jobs(
+        self, *, sender: EmailSenderPort, jobs: list[tuple[int, str, str, str]]
+    ) -> None:
+        await process_outbox_jobs(
+            uow_factory=self.create_uow,
+            outbox_repo_factory=PostgresReminderOutboxRepository,
+            sender=sender,
+            jobs=jobs,
+            rate_limit_per_sec=self.settings.smtp_rate_limit_per_sec,
+        )
 
 
 def build_container(

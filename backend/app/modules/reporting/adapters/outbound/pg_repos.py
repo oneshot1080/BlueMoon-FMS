@@ -9,7 +9,12 @@ from app.modules.billing.adapters.outbound.models import (
     KhoanThuORM,
 )
 from app.modules.reporting.adapters.outbound.models import LichSuNhacNoORM
-from app.modules.reporting.application.ports import ReminderOutboxPort, ReportingQueryPort
+from app.modules.reporting.application.ports import (
+    BillingStatsQueryPort,
+    ReminderOutboxPort,
+    ReminderPeriodQueryPort,
+)
+from app.modules.reporting.domain.entities import PeriodSummary, ReminderLogEntry
 from app.modules.reporting.domain.exporters import BillingReportRow, ResidentReportRow
 from app.modules.reporting.domain.outbox_policy import DebtorTarget
 from app.modules.residence.adapters.outbound.models import CanHoORM, HoKhauORM, NhanKhauORM
@@ -17,7 +22,7 @@ from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 from app.shared.domain.pii_masker import mask_cccd_from_last4
 
 
-class PostgresReportingQuery(ReportingQueryPort):
+class PostgresReportingQuery(BillingStatsQueryPort, ReminderPeriodQueryPort):
     def __init__(self, uow: SQLAlchemyUnitOfWork) -> None:
         self._uow = uow
 
@@ -141,8 +146,13 @@ class PostgresReportingQuery(ReportingQueryPort):
             for nk, hk, apt in rows
         ]
 
-    def get_dot_thu(self, dot_thu_id: int) -> DotThuORM | None:
-        return self._uow.active_session.scalar(select(DotThuORM).where(DotThuORM.id == dot_thu_id))
+    def get_period_summary(self, dot_thu_id: int) -> PeriodSummary | None:
+        row = self._uow.active_session.scalar(select(DotThuORM).where(DotThuORM.id == dot_thu_id))
+        if row is None:
+            return None
+        return PeriodSummary(
+            id=row.id, ten_dot=row.ten_dot, trang_thai=row.trang_thai, han_nop=row.han_nop
+        )
 
     def list_debtors_for_period(self, dot_thu_id: int) -> list[DebtorTarget]:
         stmt = (
@@ -190,22 +200,56 @@ class PostgresReminderOutboxRepository(ReminderOutboxPort):
             or 0
         )
 
-    def add(self, entry: LichSuNhacNoORM) -> None:
-        self._uow.active_session.add(entry)
+    def create_entry(
+        self,
+        *,
+        dot_thu_id: int,
+        ho_khau_id: int,
+        email_nhan: str,
+        tong_no_nhac: int,
+        trang_thai: str,
+    ) -> ReminderLogEntry:
+        row = LichSuNhacNoORM(
+            dot_thu_id=dot_thu_id,
+            ho_khau_id=ho_khau_id,
+            email_nhan=email_nhan,
+            tong_no_nhac=tong_no_nhac,
+            trang_thai=trang_thai,
+        )
+        self._uow.active_session.add(row)
+        self._uow.active_session.flush()
+        return ReminderLogEntry(
+            id=row.id,
+            dot_thu_id=row.dot_thu_id,
+            ho_khau_id=row.ho_khau_id,
+            email_nhan=row.email_nhan,
+            tong_no_nhac=int(row.tong_no_nhac),
+            trang_thai=row.trang_thai,
+            thoi_diem_gui=row.thoi_diem_gui,
+        )
 
-    def get_by_id(self, entry_id: int) -> LichSuNhacNoORM | None:
-        return self._uow.active_session.scalar(
+    def update_status(self, entry_id: int, trang_thai: str) -> None:
+        row = self._uow.active_session.scalar(
             select(LichSuNhacNoORM).where(LichSuNhacNoORM.id == entry_id)
         )
+        if row is not None:
+            row.trang_thai = trang_thai
 
-    def list_by_dot_thu(self, dot_thu_id: int) -> list[LichSuNhacNoORM]:
-        return list(
-            self._uow.active_session.scalars(
-                select(LichSuNhacNoORM)
-                .where(LichSuNhacNoORM.dot_thu_id == dot_thu_id)
-                .order_by(LichSuNhacNoORM.id.desc())
-            )
+    def list_by_dot_thu(self, dot_thu_id: int) -> list[ReminderLogEntry]:
+        rows = self._uow.active_session.scalars(
+            select(LichSuNhacNoORM)
+            .where(LichSuNhacNoORM.dot_thu_id == dot_thu_id)
+            .order_by(LichSuNhacNoORM.id.desc())
         )
-
-    def flush(self) -> None:
-        self._uow.active_session.flush()
+        return [
+            ReminderLogEntry(
+                id=row.id,
+                dot_thu_id=row.dot_thu_id,
+                ho_khau_id=row.ho_khau_id,
+                email_nhan=row.email_nhan,
+                tong_no_nhac=int(row.tong_no_nhac),
+                trang_thai=row.trang_thai,
+                thoi_diem_gui=row.thoi_diem_gui,
+            )
+            for row in rows
+        ]

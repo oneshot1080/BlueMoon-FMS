@@ -7,10 +7,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.modules.residence.domain.excel_migration import (  # noqa: E402
-    TEMPLATE_FILENAMES,
+from app.modules.residence.adapters.outbound.excel_adapter import (  # noqa: E402
     build_migration_template_bytes,
 )
+from app.modules.residence.domain.excel_migration import TEMPLATE_FILENAMES  # noqa: E402
 
 
 def main() -> None:
