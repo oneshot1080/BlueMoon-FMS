@@ -7,11 +7,13 @@ from app.config.settings import Settings
 from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
 from app.modules.billing.adapters.outbound.excel_adapter import OpenpyxlBillingParser
 from app.modules.billing.adapters.outbound.pg_repos import (
-    PostgresBillingContextQuery,
     PostgresCongNoRepository,
     PostgresDotThuRepository,
+    PostgresHouseholdContextQuery,
     PostgresKhoanThuRepository,
+    PostgresMeterReadingRepository,
     PostgresPhieuThuRepository,
+    PostgresVehicleRepository,
 )
 from app.modules.billing.application.use_cases import BillingUseCases
 from app.modules.identity.adapters.outbound.casbin_service import CasbinPolicyEngine
@@ -97,7 +99,9 @@ class AppContainer:
             dot_thu_repo=PostgresDotThuRepository(uow),
             cong_no_repo=PostgresCongNoRepository(uow),
             phieu_thu_repo=PostgresPhieuThuRepository(uow),
-            context_query=PostgresBillingContextQuery(uow),
+            household_ctx=PostgresHouseholdContextQuery(uow),
+            vehicle_repo=PostgresVehicleRepository(uow),
+            meter_repo=PostgresMeterReadingRepository(uow),
             audit=PostgresAuditAdapter(uow),
             excel_parser=OpenpyxlBillingParser(),
         )
