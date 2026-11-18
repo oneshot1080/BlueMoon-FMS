@@ -156,6 +156,39 @@ class PaymentReceiptService:
             lines = self._phieu_thu.list_lines(pt.id)
             return pt, hk, apt, head_name, dot, collector_name, lines
 
+    def _validate_receipt_inputs(
+        self, *, hinh_thuc_nop: str, idempotency_key: str | None
+    ) -> str | None:
+        if hinh_thuc_nop not in VALID_PAYMENT_METHODS:
+            raise ValidationError("Hình thức nộp phải là TIEN_MAT hoặc CHUYEN_KHOAN.")
+        clean_idem = idempotency_key.strip() if idempotency_key else None
+        if clean_idem == "":
+            clean_idem = None
+        if clean_idem and len(clean_idem) > 64:
+            raise ValidationError("Idempotency-Key không được vượt quá 64 ký tự.")
+        return clean_idem
+
+    def _validate_receipt_context(
+        self,
+        *,
+        dot_thu_id: int,
+        ho_khau_id: int,
+        voluntary_items: list[VoluntaryContributionItem],
+    ) -> None:
+        dot = self._dot_thu.get_by_id(dot_thu_id)
+        if dot is None:
+            raise NotFoundError("Không tìm thấy đợt thu.")
+        if dot.trang_thai == "DA_KHOA":
+            raise ConflictError("Đợt thu đã khóa sổ (DA_KHOA), không thể thu thêm.")
+        if self._households.get_household_detail(ho_khau_id) is None:
+            raise NotFoundError("Không tìm thấy hộ khẩu.")
+        for v in voluntary_items:
+            kt = self._khoan_thu.get_by_id(v.khoan_thu_id)
+            if kt is None or not kt.is_active or kt.loai != "TU_NGUYEN":
+                raise ValidationError(
+                    f"Khoản đóng góp tự nguyện #{v.khoan_thu_id} không hợp lệ."
+                )
+
     def create_receipt(
         self,
         *,
@@ -168,13 +201,9 @@ class PaymentReceiptService:
         idempotency_key: str | None,
         client_ip: str | None,
     ) -> Receipt:
-        if hinh_thuc_nop not in VALID_PAYMENT_METHODS:
-            raise ValidationError("Hình thức nộp phải là TIEN_MAT hoặc CHUYEN_KHOAN.")
-        clean_idem = idempotency_key.strip() if idempotency_key else None
-        if clean_idem == "":
-            clean_idem = None
-        if clean_idem and len(clean_idem) > 64:
-            raise ValidationError("Idempotency-Key không được vượt quá 64 ký tự.")
+        clean_idem = self._validate_receipt_inputs(
+            hinh_thuc_nop=hinh_thuc_nop, idempotency_key=idempotency_key
+        )
 
         with self._uow:
             if clean_idem:
@@ -186,22 +215,9 @@ class PaymentReceiptService:
                         )
                     return existing
 
-            dot = self._dot_thu.get_by_id(dot_thu_id)
-            if dot is None:
-                raise NotFoundError("Không tìm thấy đợt thu.")
-            if dot.trang_thai == "DA_KHOA":
-                raise ConflictError("Đợt thu đã khóa sổ (DA_KHOA), không thể thu thêm.")
-
-            hk_info = self._households.get_household_detail(ho_khau_id)
-            if hk_info is None:
-                raise NotFoundError("Không tìm thấy hộ khẩu.")
-
-            for v in voluntary_items:
-                kt = self._khoan_thu.get_by_id(v.khoan_thu_id)
-                if kt is None or not kt.is_active or kt.loai != "TU_NGUYEN":
-                    raise ValidationError(
-                        f"Khoản đóng góp tự nguyện #{v.khoan_thu_id} không hợp lệ."
-                    )
+            self._validate_receipt_context(
+                dot_thu_id=dot_thu_id, ho_khau_id=ho_khau_id, voluntary_items=voluntary_items
+            )
 
             # Row-level pessimistic lock on all debt rows of this household (FOR UPDATE)
             locked_rows = self._cong_no.list_by_household_for_update(ho_khau_id)
@@ -227,9 +243,8 @@ class PaymentReceiptService:
             )
 
             total_amount = sum(a.so_tien_phan_bo for a in allocations)
-            temp_code = f"PT-TMP-{uuid.uuid4().hex[:12].upper()}"
             pt = self._phieu_thu.create(
-                ma_phieu_thu=temp_code,
+                ma_phieu_thu=f"PT-TMP-{uuid.uuid4().hex[:12].upper()}",
                 dot_thu_id=dot_thu_id,
                 ho_khau_id=ho_khau_id,
                 tong_tien_nop=total_amount,
@@ -248,7 +263,6 @@ class PaymentReceiptService:
                     khoan_thu_id=a.khoan_thu_id,
                     so_tien_phan_bo=a.so_tien_phan_bo,
                 )
-
             for u in updates:
                 self._cong_no.update_payment(
                     cong_no_id=u.cong_no_id,

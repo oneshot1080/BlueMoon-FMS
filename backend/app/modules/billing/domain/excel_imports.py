@@ -105,6 +105,51 @@ def validate_vehicle_rows(
     return rows, errors
 
 
+def _parse_meter_counters(
+    row_num: int, raw_cu: object, raw_moi: object, row_errors: list[BillingImportError]
+) -> tuple[int, int]:
+    try:
+        cu = int(raw_cu)  # type: ignore[arg-type]
+        moi = int(raw_moi)  # type: ignore[arg-type]
+        if cu < 0 or moi < cu:
+            raise ValueError
+        return cu, moi
+    except (TypeError, ValueError):
+        row_errors.append(
+            BillingImportError(row_num, "chi_so_moi", "Chỉ số cũ >= 0 và chỉ số mới >= chỉ số cũ.")
+        )
+        return 0, 0
+
+
+def _validate_single_meter_row(
+    row_num: int,
+    vals: tuple[object, ...],
+    idx: dict[str, int],
+    note_idx: int | None,
+) -> tuple[ParsedMeterRow | None, list[BillingImportError]]:
+    row_errors: list[BillingImportError] = []
+    apt = str(vals[idx["ma_can_ho"]] or "").strip().upper()
+    ky = str(vals[idx["ky_thang"]] or "").strip()
+    svc = str(vals[idx["loai_dich_vu"]] or "").strip().upper()
+    if len(apt) < 2:
+        row_errors.append(BillingImportError(row_num, "ma_can_ho", "Thiếu mã căn hộ."))
+    if not _KY_THANG_RE.match(ky):
+        row_errors.append(BillingImportError(row_num, "ky_thang", "Kỳ tháng phải có dạng YYYY-MM."))
+    if svc not in VALID_METER_SERVICES:
+        row_errors.append(
+            BillingImportError(row_num, "loai_dich_vu", "Dịch vụ phải là DIEN, NUOC hoặc INTERNET.")
+        )
+    cu, moi = _parse_meter_counters(
+        row_num, vals[idx["chi_so_cu"]], vals[idx["chi_so_moi"]], row_errors
+    )
+    if row_errors:
+        return None, row_errors
+    note = (
+        str(vals[note_idx] or "").strip() if note_idx is not None and note_idx < len(vals) else ""
+    )
+    return ParsedMeterRow(row_num, apt, ky, svc, cu, moi, note or None), []
+
+
 def validate_meter_rows(
     all_headers: list[str],
     idx: dict[str, int],
@@ -114,46 +159,11 @@ def validate_meter_rows(
     note_idx = all_headers.index("ghi_chu_goi") if "ghi_chu_goi" in all_headers else None
     rows: list[ParsedMeterRow] = []
     errors: list[BillingImportError] = []
-
     for row_num, vals in raw_rows:
-        err = False
-        apt = str(vals[idx["ma_can_ho"]] or "").strip().upper()
-        ky = str(vals[idx["ky_thang"]] or "").strip()
-        svc = str(vals[idx["loai_dich_vu"]] or "").strip().upper()
-        if len(apt) < 2:
-            errors.append(BillingImportError(row_num, "ma_can_ho", "Thiếu mã căn hộ."))
-            err = True
-        if not _KY_THANG_RE.match(ky):
-            errors.append(BillingImportError(row_num, "ky_thang", "Kỳ tháng phải có dạng YYYY-MM."))
-            err = True
-        if svc not in VALID_METER_SERVICES:
-            errors.append(
-                BillingImportError(
-                    row_num, "loai_dich_vu", "Dịch vụ phải là DIEN, NUOC hoặc INTERNET."
-                )
-            )
-            err = True
-        cu = 0
-        moi = 0
-        try:
-            cu = int(vals[idx["chi_so_cu"]])  # type: ignore[arg-type]
-            moi = int(vals[idx["chi_so_moi"]])  # type: ignore[arg-type]
-            if cu < 0 or moi < cu:
-                raise ValueError
-        except (TypeError, ValueError):
-            errors.append(
-                BillingImportError(
-                    row_num, "chi_so_moi", "Chỉ số cũ >= 0 và chỉ số mới >= chỉ số cũ."
-                )
-            )
-            err = True
-        note = (
-            str(vals[note_idx] or "").strip()
-            if note_idx is not None and note_idx < len(vals)
-            else ""
-        )
-        if not err:
-            rows.append(ParsedMeterRow(row_num, apt, ky, svc, cu, moi, note or None))
+        parsed_row, row_errors = _validate_single_meter_row(row_num, vals, idx, note_idx)
+        if parsed_row is not None:
+            rows.append(parsed_row)
+        errors.extend(row_errors)
     return rows, errors
 
 

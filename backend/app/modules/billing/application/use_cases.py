@@ -12,16 +12,6 @@ from app.modules.billing.application.fee_catalog import (
 )
 from app.modules.billing.application.opening_debt_import import OpeningDebtImportService
 from app.modules.billing.application.payment_receipts import PaymentReceiptService
-from app.modules.billing.application.ports import (
-    BillingExcelParserPort,
-    CongNoRepositoryPort,
-    DotThuRepositoryPort,
-    HouseholdContextQueryPort,
-    KhoanThuRepositoryPort,
-    MeterReadingRepositoryPort,
-    PhieuThuRepositoryPort,
-    VehicleRepositoryPort,
-)
 from app.modules.billing.application.vehicles_meters import VehicleMeterService
 from app.modules.billing.domain.allocator import VoluntaryContributionItem
 from app.modules.billing.domain.entities import (
@@ -37,7 +27,6 @@ from app.modules.billing.domain.entities import (
     ReceiptLine,
     Vehicle,
 )
-from app.shared.application.ports import AuditPort, UnitOfWorkPort
 
 __all__ = ["BillingUseCases", "TierInput", "_validate_fee_config", "_validate_tiers"]
 
@@ -48,56 +37,17 @@ class BillingUseCases:
     def __init__(
         self,
         *,
-        uow: UnitOfWorkPort,
-        khoan_thu_repo: KhoanThuRepositoryPort,
-        dot_thu_repo: DotThuRepositoryPort,
-        cong_no_repo: CongNoRepositoryPort,
-        phieu_thu_repo: PhieuThuRepositoryPort,
-        household_ctx: HouseholdContextQueryPort,
-        vehicle_repo: VehicleRepositoryPort,
-        meter_repo: MeterReadingRepositoryPort,
-        audit: AuditPort,
-        excel_parser: BillingExcelParserPort,
+        fees: FeeCatalogService,
+        cycles: BillingCycleService,
+        payments: PaymentReceiptService,
+        vehicles_meters: VehicleMeterService,
+        opening_debts: OpeningDebtImportService,
     ) -> None:
-        self.fees = FeeCatalogService(
-            uow=uow, khoan_thu_repo=khoan_thu_repo, audit=audit
-        )
-        self.cycles = BillingCycleService(
-            uow=uow,
-            khoan_thu_repo=khoan_thu_repo,
-            dot_thu_repo=dot_thu_repo,
-            cong_no_repo=cong_no_repo,
-            household_ctx=household_ctx,
-            vehicle_repo=vehicle_repo,
-            meter_repo=meter_repo,
-            audit=audit,
-        )
-        self.payments = PaymentReceiptService(
-            uow=uow,
-            khoan_thu_repo=khoan_thu_repo,
-            dot_thu_repo=dot_thu_repo,
-            cong_no_repo=cong_no_repo,
-            phieu_thu_repo=phieu_thu_repo,
-            household_ctx=household_ctx,
-            audit=audit,
-        )
-        self.vehicles_meters = VehicleMeterService(
-            uow=uow,
-            household_ctx=household_ctx,
-            vehicle_repo=vehicle_repo,
-            meter_repo=meter_repo,
-            audit=audit,
-            excel_parser=excel_parser,
-        )
-        self.opening_debts = OpeningDebtImportService(
-            uow=uow,
-            khoan_thu_repo=khoan_thu_repo,
-            dot_thu_repo=dot_thu_repo,
-            cong_no_repo=cong_no_repo,
-            household_ctx=household_ctx,
-            audit=audit,
-            excel_parser=excel_parser,
-        )
+        self.fees = fees
+        self.cycles = cycles
+        self.payments = payments
+        self.vehicles_meters = vehicles_meters
+        self.opening_debts = opening_debts
 
     def list_khoan_thu(
         self, *, is_active: bool | None = None
@@ -355,6 +305,19 @@ class BillingUseCases:
     ) -> dict[str, object]:
         return self.vehicles_meters.import_meter_readings_excel(
             actor_id=actor_id, file_bytes=file_bytes, dry_run=dry_run, client_ip=client_ip
+        )
+
+    def build_meter_template(
+        self,
+        *,
+        include_samples: bool = True,
+        sample_apartment_code: str = "A-1205",
+        sample_period_hint: str = "2026-11",
+    ) -> bytes:
+        return self.vehicles_meters.build_meter_template(
+            include_samples=include_samples,
+            sample_apartment_code=sample_apartment_code,
+            sample_period_hint=sample_period_hint,
         )
 
     def import_opening_debts_excel(

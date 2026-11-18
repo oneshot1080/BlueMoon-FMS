@@ -89,3 +89,16 @@ class OpenpyxlBillingParser(BillingExcelParserPort):
         self, file_bytes: bytes
     ) -> tuple[list[ParsedOpeningDebtRow], list[BillingImportError]]:
         return parse_opening_debt_excel(file_bytes)
+
+    def build_meter_template(
+        self,
+        *,
+        include_samples: bool = True,
+        sample_apartment_code: str = "A-1205",
+        sample_period_hint: str = "2026-11",
+    ) -> bytes:
+        return build_meter_template_bytes(
+            include_samples=include_samples,
+            sample_apartment_code=sample_apartment_code,
+            sample_period_hint=sample_period_hint,
+        )

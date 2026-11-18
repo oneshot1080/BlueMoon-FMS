@@ -54,6 +54,7 @@ class ResidenceUseCases:
             audit=audit,
             excel_parser=excel_parser,
         )
+        self._excel = excel_parser
         self.temp_records = TempResidenceService(
             uow=uow,
             can_ho_repo=can_ho_repo,
@@ -116,6 +117,21 @@ class ResidenceUseCases:
     ) -> dict[str, object]:
         return self.residents.import_residents_excel(
             actor_id=actor_id, file_bytes=file_bytes, dry_run=dry_run, client_ip=client_ip
+        )
+
+    def build_migration_template(
+        self,
+        kind: str,
+        *,
+        include_samples: bool = True,
+        sample_apartment_code: str | None = None,
+    ) -> bytes:
+        if self._excel is None:
+            raise ValueError("Excel parser is not configured.")
+        return self._excel.build_migration_template(
+            kind,
+            include_samples=include_samples,
+            sample_apartment_code=sample_apartment_code,
         )
 
     def list_temp_residence(

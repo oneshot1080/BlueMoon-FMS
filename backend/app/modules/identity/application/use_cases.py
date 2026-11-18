@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.modules.identity.application.ports import (
@@ -12,6 +13,8 @@ from app.modules.identity.domain.entities import AuthSession, UserAccount
 from app.modules.identity.domain.session_policy import (
     VALID_ROLES,
     check_login_lockout,
+    is_session_valid,
+    should_touch_activity,
     validate_password_strength,
 )
 from app.shared.application.ports import AuditPort, UnitOfWorkPort
@@ -22,6 +25,14 @@ from app.shared.domain.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
+
+
+@dataclass(frozen=True)
+class IdentityPolicyConfig:
+    max_failed_attempts: int = 5
+    lockout_minutes: int = 15
+    session_hours: int = 12
+    idle_timeout_minutes: int = 15
 
 
 class IdentityUseCases:
@@ -35,10 +46,9 @@ class IdentityUseCases:
         hasher: PasswordHasherPort,
         tokens: TokenServicePort,
         policy: PolicyEnginePort,
-        max_failed_attempts: int = 5,
-        lockout_minutes: int = 15,
-        session_hours: int = 12,
+        security_config: IdentityPolicyConfig | None = None,
     ) -> None:
+        cfg = security_config or IdentityPolicyConfig()
         self._uow = uow
         self._users = users
         self._sessions = sessions
@@ -46,9 +56,53 @@ class IdentityUseCases:
         self._hasher = hasher
         self._tokens = tokens
         self._policy = policy
-        self._max_failed = max_failed_attempts
-        self._lockout_minutes = lockout_minutes
-        self._session_hours = session_hours
+        self._max_failed = cfg.max_failed_attempts
+        self._lockout_minutes = cfg.lockout_minutes
+        self._session_hours = cfg.session_hours
+        self._idle_timeout_minutes = cfg.idle_timeout_minutes
+
+    def authenticate_token(self, token: str) -> tuple[UserAccount, uuid.UUID]:
+        user_id, jti = self._tokens.decode_access_token(token)
+        now = datetime.now(UTC)
+        with self._uow:
+            session_row = self._sessions.get_by_jti(jti)
+            if session_row is None or session_row.tai_khoan_id != user_id:
+                raise UnauthorizedError("Phiên đăng nhập không tồn tại hoặc đã hết hạn.")
+
+            last_act = (
+                session_row.last_activity_at.replace(tzinfo=UTC)
+                if session_row.last_activity_at.tzinfo is None
+                else session_row.last_activity_at
+            )
+            exp_at = (
+                session_row.expires_at.replace(tzinfo=UTC)
+                if session_row.expires_at.tzinfo is None
+                else session_row.expires_at
+            )
+            rev_at = (
+                session_row.revoked_at.replace(tzinfo=UTC)
+                if session_row.revoked_at is not None and session_row.revoked_at.tzinfo is None
+                else session_row.revoked_at
+            )
+            if not is_session_valid(
+                last_activity_at=last_act,
+                expires_at=exp_at,
+                revoked_at=rev_at,
+                idle_timeout_minutes=self._idle_timeout_minutes,
+                now=now,
+            ):
+                raise UnauthorizedError(
+                    "Phiên làm việc đã hết hạn do không thao tác hoặc bị thu hồi."
+                )
+
+            user = self._users.get_by_id(user_id)
+            if user is None or not user.is_active:
+                raise ForbiddenError("Tài khoản đã bị khóa hoặc không tồn tại.")
+
+            if should_touch_activity(last_activity_at=last_act, now=now):
+                self._sessions.touch_activity(jti, now)
+                self._uow.commit()
+            return user, jti
 
     def login(self, *, email: str, password: str, client_ip: str | None) -> tuple[str, UserAccount]:
         now = datetime.now(UTC)
@@ -180,6 +234,37 @@ class IdentityUseCases:
         self._policy.sync_user_role(user_id=str(user.id), role=vai_tro)
         return user
 
+    @staticmethod
+    def _apply_user_updates(
+        user: UserAccount,
+        *,
+        ho_ten: str | None,
+        vai_tro: str | None,
+        is_active: bool | None,
+    ) -> tuple[dict[str, object], bool, bool]:
+        changes: dict[str, object] = {}
+        role_changed = False
+        revoke_sessions = False
+        if ho_ten is not None:
+            user.ho_ten = ho_ten.strip()
+            changes["ho_ten"] = user.ho_ten
+        if vai_tro is not None and vai_tro != user.vai_tro:
+            changes["vai_tro_cu"] = user.vai_tro
+            user.vai_tro = vai_tro
+            changes["vai_tro_moi"] = vai_tro
+            role_changed = True
+            revoke_sessions = True
+        if is_active is not None:
+            if is_active != user.is_active:
+                user.is_active = is_active
+                changes["is_active"] = is_active
+                revoke_sessions = revoke_sessions or not is_active
+            if is_active:
+                user.failed_attempts = 0
+                user.locked_until = None
+                changes["unlocked"] = True
+        return changes, role_changed, revoke_sessions
+
     def update_user(
         self,
         *,
@@ -193,31 +278,14 @@ class IdentityUseCases:
         if vai_tro is not None and vai_tro not in VALID_ROLES:
             raise ValidationError("Vai trò không hợp lệ.")
         now = datetime.now(UTC)
-        role_changed = False
         with self._uow:
             user = self._users.get_by_id(target_user_id)
             if user is None:
                 raise NotFoundError("Không tìm thấy tài khoản cần cập nhật.")
-            changes: dict[str, object] = {}
-            if ho_ten is not None:
-                user.ho_ten = ho_ten.strip()
-                changes["ho_ten"] = user.ho_ten
-            if vai_tro is not None and vai_tro != user.vai_tro:
-                changes["vai_tro_cu"] = user.vai_tro
-                user.vai_tro = vai_tro
-                changes["vai_tro_moi"] = vai_tro
-                role_changed = True
-            if is_active is not None:
-                if is_active != user.is_active:
-                    user.is_active = is_active
-                    changes["is_active"] = is_active
-                    if not is_active:
-                        self._sessions.revoke_all_for_user(target_user_id, now)
-                if is_active:
-                    user.failed_attempts = 0
-                    user.locked_until = None
-                    changes["unlocked"] = True
-            if role_changed:
+            changes, role_changed, revoke_sessions = self._apply_user_updates(
+                user, ho_ten=ho_ten, vai_tro=vai_tro, is_active=is_active
+            )
+            if revoke_sessions:
                 self._sessions.revoke_all_for_user(target_user_id, now)
             self._users.save(user)
 

@@ -71,6 +71,97 @@ class TempResidenceService:
                 page_size=page_size,
             )
 
+    def _prepare_temp_absence(
+        self, *, nhan_khau_id: int | None, ho_ten_khach: str | None
+    ) -> tuple[int, str, str | None, str | None, Resident]:
+        if nhan_khau_id is None:
+            raise ValidationError("Đăng ký tạm vắng phải chọn nhân khẩu đang cư trú.")
+        linked_nk = self._nhan_khau.get_by_id(nhan_khau_id)
+        if linked_nk is None or linked_nk.trang_thai not in {"THUONG_TRU", "TAM_TRU"}:
+            raise NotFoundError("Nhân khẩu không tồn tại hoặc không còn cư trú.")
+        hk = self._ho_khau.get_by_id(linked_nk.ho_khau_id)
+        assert hk is not None
+        linked_nk.trang_thai = "TAM_VANG"
+        self._nhan_khau.save(linked_nk)
+        resolved_name = (ho_ten_khach or "").strip() or linked_nk.ho_ten
+        return (
+            hk.can_ho_id,
+            resolved_name,
+            linked_nk.so_cccd_enc,
+            linked_nk.so_cccd_last4,
+            linked_nk,
+        )
+
+    def _prepare_temp_residence(
+        self,
+        *,
+        can_ho_id: int | None,
+        ho_ten_khach: str | None,
+        so_cccd_khach: str | None,
+        create_nhan_khau: bool,
+        ngay_sinh_khach: date | None,
+        gioi_tinh_khach: str | None,
+    ) -> tuple[int, str, str | None, str | None, Resident | None]:
+        if can_ho_id is None:
+            raise ValidationError("Đăng ký tạm trú phải chọn căn hộ liên quan.")
+        resolved_name = (ho_ten_khach or "").strip()
+        if len(resolved_name) < 2:
+            raise ValidationError("Họ tên người tạm trú phải có ít nhất 2 ký tự.")
+        cleaned_cccd = validate_cccd_format(so_cccd_khach)
+        enc_cccd, hmac_cccd, last4 = (
+            self._crypto.encrypt(cleaned_cccd) if cleaned_cccd else (None, None, None)
+        )
+        linked_nk: Resident | None = None
+        if create_nhan_khau:
+            linked_nk = self._create_linked_temp_resident(
+                can_ho_id=can_ho_id,
+                ho_ten=resolved_name,
+                ngay_sinh=ngay_sinh_khach,
+                gioi_tinh=gioi_tinh_khach,
+                enc_cccd=enc_cccd,
+                hmac_cccd=hmac_cccd,
+                last4=last4,
+            )
+        return can_ho_id, resolved_name, enc_cccd, last4, linked_nk
+
+    def _create_linked_temp_resident(
+        self,
+        *,
+        can_ho_id: int,
+        ho_ten: str,
+        ngay_sinh: date | None,
+        gioi_tinh: str | None,
+        enc_cccd: str | None,
+        hmac_cccd: str | None,
+        last4: str | None,
+    ) -> Resident:
+        if ngay_sinh is None or gioi_tinh is None:
+            raise ValidationError(
+                "Tạo bản ghi nhân khẩu tạm trú dài hạn yêu cầu ngày sinh và giới tính."
+            )
+        validate_resident_payload(
+            ho_ten=ho_ten, ngay_sinh=ngay_sinh, gioi_tinh=gioi_tinh, trang_thai="TAM_TRU"
+        )
+        active_hk = self._ho_khau.get_active_by_apartment(can_ho_id)
+        if active_hk is None:
+            raise ValidationError(
+                "Căn hộ chưa có hộ khẩu hiệu lực để gắn nhân khẩu tạm trú dài hạn."
+            )
+        if hmac_cccd and self._nhan_khau.exists_active_cccd_hmac(hmac_cccd):
+            raise ConflictError("Số CCCD người tạm trú đã tồn tại trong danh sách cư trú.")
+        return self._nhan_khau.create(
+            ho_khau_id=active_hk.id,
+            ho_ten=ho_ten,
+            ngay_sinh=ngay_sinh,
+            gioi_tinh=gioi_tinh,
+            so_cccd_enc=enc_cccd,
+            so_cccd_hmac=hmac_cccd,
+            so_cccd_last4=last4,
+            quan_he_chu_ho="Thuê/Tạm trú",
+            email_lien_he=None,
+            trang_thai="TAM_TRU",
+        )
+
     def create_temp_residence(
         self,
         *,
@@ -94,70 +185,23 @@ class TempResidenceService:
         repo = self._require_repo()
 
         with self._uow:
-            linked_nk: Resident | None = None
-            resolved_can_ho_id = can_ho_id
-            resolved_name = (ho_ten_khach or "").strip()
-            enc_cccd: str | None = None
-            last4: str | None = None
-
             if loai == "TAM_VANG":
-                if nhan_khau_id is None:
-                    raise ValidationError("Đăng ký tạm vắng phải chọn nhân khẩu đang cư trú.")
-                linked_nk = self._nhan_khau.get_by_id(nhan_khau_id)
-                if linked_nk is None or linked_nk.trang_thai not in {"THUONG_TRU", "TAM_TRU"}:
-                    raise NotFoundError("Nhân khẩu không tồn tại hoặc không còn cư trú.")
-                hk = self._ho_khau.get_by_id(linked_nk.ho_khau_id)
-                assert hk is not None
-                resolved_can_ho_id = hk.can_ho_id
-                if not resolved_name:
-                    resolved_name = linked_nk.ho_ten
-                enc_cccd = linked_nk.so_cccd_enc
-                last4 = linked_nk.so_cccd_last4
-                linked_nk.trang_thai = "TAM_VANG"
-                self._nhan_khau.save(linked_nk)
+                resolved_can_ho_id, resolved_name, enc_cccd, last4, linked_nk = (
+                    self._prepare_temp_absence(
+                        nhan_khau_id=nhan_khau_id, ho_ten_khach=ho_ten_khach
+                    )
+                )
             else:
-                if resolved_can_ho_id is None:
-                    raise ValidationError("Đăng ký tạm trú phải chọn căn hộ liên quan.")
-                if len(resolved_name) < 2:
-                    raise ValidationError("Họ tên người tạm trú phải có ít nhất 2 ký tự.")
-                cleaned_cccd = validate_cccd_format(so_cccd_khach)
-                if cleaned_cccd:
-                    enc_cccd, hmac_cccd, last4 = self._crypto.encrypt(cleaned_cccd)
-                else:
-                    hmac_cccd = None
-
-                if create_nhan_khau:
-                    if ngay_sinh_khach is None or gioi_tinh_khach is None:
-                        raise ValidationError(
-                            "Tạo bản ghi nhân khẩu tạm trú dài hạn yêu cầu ngày sinh và giới tính."
-                        )
-                    validate_resident_payload(
-                        ho_ten=resolved_name,
-                        ngay_sinh=ngay_sinh_khach,
-                        gioi_tinh=gioi_tinh_khach,
-                        trang_thai="TAM_TRU",
+                resolved_can_ho_id, resolved_name, enc_cccd, last4, linked_nk = (
+                    self._prepare_temp_residence(
+                        can_ho_id=can_ho_id,
+                        ho_ten_khach=ho_ten_khach,
+                        so_cccd_khach=so_cccd_khach,
+                        create_nhan_khau=create_nhan_khau,
+                        ngay_sinh_khach=ngay_sinh_khach,
+                        gioi_tinh_khach=gioi_tinh_khach,
                     )
-                    active_hk = self._ho_khau.get_active_by_apartment(resolved_can_ho_id)
-                    if active_hk is None:
-                        raise ValidationError(
-                            "Căn hộ chưa có hộ khẩu hiệu lực để gắn nhân khẩu tạm trú dài hạn."
-                        )
-                    if hmac_cccd and self._nhan_khau.exists_active_cccd_hmac(hmac_cccd):
-                        raise ConflictError(
-                            "Số CCCD người tạm trú đã tồn tại trong danh sách cư trú."
-                        )
-                    linked_nk = self._nhan_khau.create(
-                        ho_khau_id=active_hk.id,
-                        ho_ten=resolved_name,
-                        ngay_sinh=ngay_sinh_khach,
-                        gioi_tinh=gioi_tinh_khach,
-                        so_cccd_enc=enc_cccd,
-                        so_cccd_hmac=hmac_cccd,
-                        so_cccd_last4=last4,
-                        quan_he_chu_ho="Thuê/Tạm trú",
-                        email_lien_he=None,
-                        trang_thai="TAM_TRU",
-                    )
+                )
 
             apt = self._can_ho.get_by_id(resolved_can_ho_id)
             if apt is None:
@@ -192,6 +236,18 @@ class TempResidenceService:
             self._uow.commit()
             return rec, apt, linked_nk
 
+    def _restore_linked_resident_if_closing(
+        self, rec: TempResidenceRecord, new_status: str
+    ) -> None:
+        if new_status not in {"HET_HAN", "DA_HUY"} or rec.nhan_khau_id is None:
+            return
+        if rec.loai != "TAM_VANG":
+            return
+        linked = self._nhan_khau.get_by_id(rec.nhan_khau_id)
+        if linked is not None and linked.trang_thai == "TAM_VANG":
+            linked.trang_thai = "THUONG_TRU"
+            self._nhan_khau.save(linked)
+
     def update_temp_residence(
         self,
         *,
@@ -224,15 +280,7 @@ class TempResidenceService:
                 changes["trang_thai_cu"] = rec.trang_thai
                 changes["trang_thai_moi"] = trang_thai
                 rec.trang_thai = trang_thai
-                if trang_thai in {"HET_HAN", "DA_HUY"} and rec.nhan_khau_id is not None:
-                    linked = self._nhan_khau.get_by_id(rec.nhan_khau_id)
-                    if (
-                        linked is not None
-                        and rec.loai == "TAM_VANG"
-                        and linked.trang_thai == "TAM_VANG"
-                    ):
-                        linked.trang_thai = "THUONG_TRU"
-                        self._nhan_khau.save(linked)
+                self._restore_linked_resident_if_closing(rec, trang_thai)
 
             repo.save(rec)
             self._audit.record(

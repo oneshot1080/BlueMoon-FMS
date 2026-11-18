@@ -16,7 +16,6 @@ from app.modules.residence.adapters.inbound.schemas import (
     UpdateNhanKhauRequest,
     build_residence_use_cases,
 )
-from app.modules.residence.adapters.outbound.excel_adapter import build_migration_template_bytes
 from app.modules.residence.domain.excel_migration import TEMPLATE_FILENAMES
 from app.shared.adapters.files.excel_guard import read_validated_xlsx
 from app.shared.adapters.persistence.system_settings import get_effective_settings
@@ -128,7 +127,8 @@ def download_migration_template(
         if include_samples is not None
         else runtime.get("include_template_samples", "true").lower() == "true"
     )
-    content = build_migration_template_bytes(
+    uc = build_residence_use_cases(request)
+    content = uc.build_migration_template(
         kind,
         include_samples=with_samples,
         sample_apartment_code=runtime.get("sample_apartment_code", "A-1205"),

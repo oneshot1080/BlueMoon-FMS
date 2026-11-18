@@ -243,3 +243,11 @@ class BillingExcelParserPort(Protocol):
     def parse_opening_debts(
         self, file_bytes: bytes
     ) -> tuple[list[ParsedOpeningDebtRow], list[BillingImportError]]: ...
+
+    def build_meter_template(
+        self,
+        *,
+        include_samples: bool = True,
+        sample_apartment_code: str = "A-1205",
+        sample_period_hint: str = "2026-11",
+    ) -> bytes: ...

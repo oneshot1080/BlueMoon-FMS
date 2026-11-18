@@ -174,3 +174,12 @@ class ResidenceExcelParserPort(ABC):
     def parse_residence(
         self, file_bytes: bytes
     ) -> tuple[list[ParsedResidenceRow], list[ImportRowError]]: ...
+
+    @abstractmethod
+    def build_migration_template(
+        self,
+        kind: str,
+        *,
+        include_samples: bool = True,
+        sample_apartment_code: str | None = None,
+    ) -> bytes: ...

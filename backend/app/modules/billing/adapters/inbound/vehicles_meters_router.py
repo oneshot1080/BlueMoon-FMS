@@ -10,7 +10,6 @@ from app.modules.billing.adapters.inbound.schemas import (
     UpsertChiSoRequest,
     build_billing_use_cases,
 )
-from app.modules.billing.adapters.outbound.excel_adapter import build_meter_template_bytes
 from app.modules.identity.adapters.inbound.dependencies import (
     AuthenticatedUser,
     get_client_ip,
@@ -203,8 +202,9 @@ def download_meter_template(
         if include_samples is not None
         else runtime.get("include_template_samples", "true").lower() == "true"
     )
+    uc = build_billing_use_cases(request)
     return Response(
-        content=build_meter_template_bytes(
+        content=uc.build_meter_template(
             include_samples=with_samples,
             sample_apartment_code=runtime.get("sample_apartment_code", "A-1205"),
             sample_period_hint=runtime.get("sample_period_hint", "2026-11"),

@@ -4,7 +4,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config.settings import Settings
-from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
+from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter, query_audit_logs
 from app.modules.billing.adapters.outbound.excel_adapter import OpenpyxlBillingParser
 from app.modules.billing.adapters.outbound.pg_repos import (
     PostgresCongNoRepository,
@@ -15,7 +15,12 @@ from app.modules.billing.adapters.outbound.pg_repos import (
     PostgresPhieuThuRepository,
     PostgresVehicleRepository,
 )
+from app.modules.billing.application.billing_cycles import BillingCycleService
+from app.modules.billing.application.fee_catalog import FeeCatalogService
+from app.modules.billing.application.opening_debt_import import OpeningDebtImportService
+from app.modules.billing.application.payment_receipts import PaymentReceiptService
 from app.modules.billing.application.use_cases import BillingUseCases
+from app.modules.billing.application.vehicles_meters import VehicleMeterService
 from app.modules.identity.adapters.outbound.casbin_service import CasbinPolicyEngine
 from app.modules.identity.adapters.outbound.pg_repos import (
     PostgresSessionRepository,
@@ -25,7 +30,7 @@ from app.modules.identity.adapters.outbound.security_adapters import (
     Argon2PasswordHasher,
     PyJwtTokenService,
 )
-from app.modules.identity.application.use_cases import IdentityUseCases
+from app.modules.identity.application.use_cases import IdentityPolicyConfig, IdentityUseCases
 from app.modules.reporting.adapters.outbound.document_exporters import OpenpyxlReportLabExporter
 from app.modules.reporting.adapters.outbound.pg_repos import (
     PostgresReminderOutboxRepository,
@@ -33,7 +38,11 @@ from app.modules.reporting.adapters.outbound.pg_repos import (
 )
 from app.modules.reporting.adapters.outbound.smtp_adapter import SmtpMailAdapter
 from app.modules.reporting.application.ports import EmailSenderPort
-from app.modules.reporting.application.use_cases import ReportingUseCases, process_outbox_jobs
+from app.modules.reporting.application.use_cases import (
+    ReportingConfig,
+    ReportingUseCases,
+    process_outbox_jobs,
+)
 from app.modules.residence.adapters.outbound.excel_adapter import OpenpyxlResidenceParser
 from app.modules.residence.adapters.outbound.pg_repos import (
     PostgresCanHoRepository,
@@ -73,9 +82,12 @@ class AppContainer:
             hasher=self.password_hasher,
             tokens=self.token_service,
             policy=self.policy_engine,
-            max_failed_attempts=self.settings.login_max_failed_attempts,
-            lockout_minutes=self.settings.login_lockout_minutes,
-            session_hours=self.settings.session_absolute_hours,
+            security_config=IdentityPolicyConfig(
+                max_failed_attempts=self.settings.login_max_failed_attempts,
+                lockout_minutes=self.settings.login_lockout_minutes,
+                session_hours=self.settings.session_absolute_hours,
+                idle_timeout_minutes=self.settings.session_idle_timeout_minutes,
+            ),
         )
 
     def build_residence_use_cases(self) -> ResidenceUseCases:
@@ -93,17 +105,53 @@ class AppContainer:
 
     def build_billing_use_cases(self) -> BillingUseCases:
         uow = self.create_uow()
+        khoan_thu_repo = PostgresKhoanThuRepository(uow)
+        dot_thu_repo = PostgresDotThuRepository(uow)
+        cong_no_repo = PostgresCongNoRepository(uow)
+        phieu_thu_repo = PostgresPhieuThuRepository(uow)
+        household_ctx = PostgresHouseholdContextQuery(uow)
+        vehicle_repo = PostgresVehicleRepository(uow)
+        meter_repo = PostgresMeterReadingRepository(uow)
+        audit = PostgresAuditAdapter(uow)
+        excel_parser = OpenpyxlBillingParser()
         return BillingUseCases(
-            uow=uow,
-            khoan_thu_repo=PostgresKhoanThuRepository(uow),
-            dot_thu_repo=PostgresDotThuRepository(uow),
-            cong_no_repo=PostgresCongNoRepository(uow),
-            phieu_thu_repo=PostgresPhieuThuRepository(uow),
-            household_ctx=PostgresHouseholdContextQuery(uow),
-            vehicle_repo=PostgresVehicleRepository(uow),
-            meter_repo=PostgresMeterReadingRepository(uow),
-            audit=PostgresAuditAdapter(uow),
-            excel_parser=OpenpyxlBillingParser(),
+            fees=FeeCatalogService(uow=uow, khoan_thu_repo=khoan_thu_repo, audit=audit),
+            cycles=BillingCycleService(
+                uow=uow,
+                khoan_thu_repo=khoan_thu_repo,
+                dot_thu_repo=dot_thu_repo,
+                cong_no_repo=cong_no_repo,
+                household_ctx=household_ctx,
+                vehicle_repo=vehicle_repo,
+                meter_repo=meter_repo,
+                audit=audit,
+            ),
+            payments=PaymentReceiptService(
+                uow=uow,
+                khoan_thu_repo=khoan_thu_repo,
+                dot_thu_repo=dot_thu_repo,
+                cong_no_repo=cong_no_repo,
+                phieu_thu_repo=phieu_thu_repo,
+                household_ctx=household_ctx,
+                audit=audit,
+            ),
+            vehicles_meters=VehicleMeterService(
+                uow=uow,
+                household_ctx=household_ctx,
+                vehicle_repo=vehicle_repo,
+                meter_repo=meter_repo,
+                audit=audit,
+                excel_parser=excel_parser,
+            ),
+            opening_debts=OpeningDebtImportService(
+                uow=uow,
+                khoan_thu_repo=khoan_thu_repo,
+                dot_thu_repo=dot_thu_repo,
+                cong_no_repo=cong_no_repo,
+                household_ctx=household_ctx,
+                audit=audit,
+                excel_parser=excel_parser,
+            ),
         )
 
     def build_reporting_use_cases(self, runtime_cfg: dict[str, str]) -> ReportingUseCases:
@@ -116,16 +164,39 @@ class AppContainer:
             outbox=PostgresReminderOutboxRepository(uow),
             audit=PostgresAuditAdapter(uow),
             exporter=OpenpyxlReportLabExporter(),
-            daily_quota=int(runtime_cfg.get("smtp_daily_quota", self.settings.smtp_daily_quota)),
-            rate_limit_per_sec=self.settings.smtp_rate_limit_per_sec,
-            building_name=runtime_cfg.get("building_name", self.settings.building_name),
-            management_board_name=runtime_cfg.get(
-                "management_board_name", self.settings.management_board_name
-            ),
-            reminder_subject_prefix=runtime_cfg.get(
-                "reminder_subject_prefix", self.settings.reminder_subject_prefix
+            config=ReportingConfig(
+                daily_quota=int(
+                    runtime_cfg.get("smtp_daily_quota", self.settings.smtp_daily_quota)
+                ),
+                rate_limit_per_sec=self.settings.smtp_rate_limit_per_sec,
+                building_name=runtime_cfg.get("building_name", self.settings.building_name),
+                management_board_name=runtime_cfg.get(
+                    "management_board_name", self.settings.management_board_name
+                ),
+                reminder_subject_prefix=runtime_cfg.get(
+                    "reminder_subject_prefix", self.settings.reminder_subject_prefix
+                ),
             ),
         )
+
+    def list_audit_logs(
+        self,
+        *,
+        hanh_dong: str | None = None,
+        doi_tuong: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list, int]:
+        uow = self.create_uow()
+        with uow:
+            assert uow.session is not None
+            return query_audit_logs(
+                uow.session,
+                hanh_dong=hanh_dong,
+                doi_tuong=doi_tuong,
+                page=page,
+                page_size=page_size,
+            )
 
     def build_email_sender(self, runtime_cfg: dict[str, str]) -> EmailSenderPort:
         try:

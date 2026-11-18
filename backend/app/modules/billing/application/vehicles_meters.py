@@ -40,6 +40,19 @@ class VehicleMeterService:
         self._audit = audit
         self._excel = excel_parser
 
+    def build_meter_template(
+        self,
+        *,
+        include_samples: bool = True,
+        sample_apartment_code: str = "A-1205",
+        sample_period_hint: str = "2026-11",
+    ) -> bytes:
+        return self._excel.build_meter_template(
+            include_samples=include_samples,
+            sample_apartment_code=sample_apartment_code,
+            sample_period_hint=sample_period_hint,
+        )
+
     def list_vehicles(
         self,
         *,

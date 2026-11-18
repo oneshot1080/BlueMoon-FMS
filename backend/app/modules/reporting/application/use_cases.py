@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.modules.reporting.application.ports import (
@@ -21,6 +22,15 @@ from app.shared.domain.exceptions import NotFoundError
 logger = logging.getLogger("bluemoon.reporting")
 
 
+@dataclass(frozen=True)
+class ReportingConfig:
+    daily_quota: int = 300
+    rate_limit_per_sec: int = 2
+    building_name: str = "Chung cư BlueMoon"
+    management_board_name: str = "Ban Quản trị Chung cư BlueMoon"
+    reminder_subject_prefix: str = "[BlueMoon-FMS]"
+
+
 class ReportingUseCases:
     def __init__(
         self,
@@ -31,23 +41,20 @@ class ReportingUseCases:
         outbox: ReminderOutboxPort,
         audit: AuditPort,
         exporter: DocumentExporterPort,
-        daily_quota: int = 300,
-        rate_limit_per_sec: int = 2,
-        building_name: str = "Chung cư BlueMoon",
-        management_board_name: str = "Ban Quản trị Chung cư BlueMoon",
-        reminder_subject_prefix: str = "[BlueMoon-FMS]",
+        config: ReportingConfig | None = None,
     ) -> None:
+        cfg = config or ReportingConfig()
         self._uow = uow
         self._stats_query = stats_query
         self._reminder_query = reminder_query
         self._outbox = outbox
         self._audit = audit
         self._exporter = exporter
-        self._daily_quota = daily_quota
-        self._rate_limit_per_sec = max(1, rate_limit_per_sec)
-        self._building_name = building_name
-        self._management_board_name = management_board_name
-        self._reminder_subject_prefix = reminder_subject_prefix
+        self._daily_quota = cfg.daily_quota
+        self._rate_limit_per_sec = max(1, cfg.rate_limit_per_sec)
+        self._building_name = cfg.building_name
+        self._management_board_name = cfg.management_board_name
+        self._reminder_subject_prefix = cfg.reminder_subject_prefix
 
     def get_billing_stats(self, *, dot_thu_id: int | None = None) -> dict[str, object]:
         with self._uow:

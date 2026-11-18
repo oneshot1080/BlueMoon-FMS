@@ -104,6 +104,45 @@ def get_effective_settings(session: Session | None, cfg: Settings) -> dict[str, 
     return merged
 
 
+def _validate_positive_int_setting(key: str, clean: str) -> str:
+    if not clean.isdigit() or int(clean) <= 0:
+        raise ValidationError(f"Cấu hình '{key}' phải là số nguyên dương.")
+    return clean
+
+
+def _validate_sender_email(clean: str) -> str:
+    if "@" not in clean or " " in clean or "." not in clean.split("@", 1)[1]:
+        raise ValidationError("Địa chỉ email người gửi không hợp lệ.")
+    return clean
+
+
+def _validate_grafana_url(clean: str) -> str:
+    if clean.startswith("/"):
+        if clean.startswith("//"):
+            raise ValidationError("Đường dẫn giám sát nội bộ không được bắt đầu bằng '//'.")
+        return clean
+    parsed = urlparse(clean)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        raise ValidationError(
+            "Đường dẫn giám sát chỉ chấp nhận path nội bộ (/...) hoặc URL http(s)://."
+        )
+    return clean
+
+
+def _validate_bool_flag(clean: str) -> str:
+    lowered = clean.lower()
+    if lowered not in {"true", "false"}:
+        raise ValidationError("include_template_samples phải là 'true' hoặc 'false'.")
+    return lowered
+
+
+def _validate_filename_prefix(clean: str) -> str:
+    safe = "".join(ch for ch in clean if ch.isalnum() or ch in ("-", "_"))
+    if not safe:
+        raise ValidationError("Tiền tố tên file chỉ gồm chữ, số, '-' hoặc '_'.")
+    return safe
+
+
 def _validate_setting_value(key: str, raw_value: str) -> str:
     if key not in EDITABLE_SETTING_KEYS:
         raise ValidationError(f"Khóa cấu hình '{key}' không hợp lệ.")
@@ -114,33 +153,16 @@ def _validate_setting_value(key: str, raw_value: str) -> str:
         raise ValidationError(f"Giá trị cấu hình '{key}' chứa ký tự điều khiển không hợp lệ.")
     if len(clean) > 500:
         raise ValidationError(f"Giá trị cấu hình '{key}' tối đa 500 ký tự.")
-    if key in {"smtp_port", "smtp_daily_quota"}:
-        if not clean.isdigit() or int(clean) <= 0:
-            raise ValidationError(f"Cấu hình '{key}' phải là số nguyên dương.")
-    if key == "smtp_from_email":
-        if "@" not in clean or " " in clean or "." not in clean.split("@", 1)[1]:
-            raise ValidationError("Địa chỉ email người gửi không hợp lệ.")
-    if key == "grafana_url":
-        if clean.startswith("/"):
-            if clean.startswith("//"):
-                raise ValidationError("Đường dẫn giám sát nội bộ không được bắt đầu bằng '//'.")
-        else:
-            parsed = urlparse(clean)
-            if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
-                raise ValidationError(
-                    "Đường dẫn giám sát chỉ chấp nhận path nội bộ (/...) hoặc URL http(s)://."
-                )
-    if key == "include_template_samples":
-        lowered = clean.lower()
-        if lowered not in {"true", "false"}:
-            raise ValidationError("include_template_samples phải là 'true' hoặc 'false'.")
-        return lowered
-    if key == "report_filename_prefix":
-        safe = "".join(ch for ch in clean if ch.isalnum() or ch in ("-", "_"))
-        if not safe:
-            raise ValidationError("Tiền tố tên file chỉ gồm chữ, số, '-' hoặc '_'.")
-        return safe
-    return clean
+    validators = {
+        "smtp_port": lambda v: _validate_positive_int_setting(key, v),
+        "smtp_daily_quota": lambda v: _validate_positive_int_setting(key, v),
+        "smtp_from_email": _validate_sender_email,
+        "grafana_url": _validate_grafana_url,
+        "include_template_samples": _validate_bool_flag,
+        "report_filename_prefix": _validate_filename_prefix,
+    }
+    validator = validators.get(key)
+    return validator(clean) if validator is not None else clean
 
 
 def update_system_settings(

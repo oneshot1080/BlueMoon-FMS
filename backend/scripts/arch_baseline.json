@@ -1,6 +1,7 @@
 {
   "allowed_cross_module_outbound": [
-    "modules/billing/adapters/outbound/pg_repos.py",
+    "modules/billing/adapters/outbound/context_repos.py",
+    "modules/billing/adapters/outbound/debt_receipt_repos.py",
     "modules/reporting/adapters/outbound/pg_repos.py"
   ]
 }
