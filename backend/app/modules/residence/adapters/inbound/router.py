@@ -4,27 +4,17 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
 
-from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
 from app.modules.identity.adapters.inbound.dependencies import (
     AuthenticatedUser,
     get_client_ip,
     get_container,
     require_permission,
 )
-from app.modules.residence.adapters.outbound.pg_repos import (
-    PostgresCanHoRepository,
-    PostgresHoKhauRepository,
-    PostgresNhanKhauRepository,
-    PostgresTamTruTamVangRepository,
-)
+from app.modules.residence.adapters.outbound.excel_adapter import build_migration_template_bytes
 from app.modules.residence.application.use_cases import ResidenceUseCases
-from app.modules.residence.domain.excel_migration import (
-    TEMPLATE_FILENAMES,
-    build_migration_template_bytes,
-)
+from app.modules.residence.domain.excel_migration import TEMPLATE_FILENAMES
+from app.shared.adapters.files.excel_guard import read_validated_xlsx
 from app.shared.adapters.persistence.system_settings import get_effective_settings
-from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
-from app.shared.domain.upload_guard import read_validated_xlsx
 
 router = APIRouter(prefix="/api/v1", tags=["Căn hộ & Hộ khẩu"])
 
@@ -241,17 +231,7 @@ class ResidentDemographicsDTO(BaseModel):
 
 
 def _build_use_cases(request: Request) -> ResidenceUseCases:
-    c = get_container(request)
-    uow = SQLAlchemyUnitOfWork(c.session_factory)
-    return ResidenceUseCases(
-        uow=uow,
-        can_ho_repo=PostgresCanHoRepository(uow),
-        ho_khau_repo=PostgresHoKhauRepository(uow),
-        nhan_khau_repo=PostgresNhanKhauRepository(uow),
-        tam_tru_repo=PostgresTamTruTamVangRepository(uow),
-        crypto=c.cccd_crypto,
-        audit=PostgresAuditAdapter(uow),
-    )
+    return get_container(request).build_residence_use_cases()
 
 
 @router.get("/can-ho", response_model=list[CanHoDTO], summary="Danh sách căn hộ")

@@ -5,11 +5,14 @@ from fastapi import UploadFile
 from openpyxl import load_workbook
 
 from app.shared.domain.exceptions import ValidationError
-
-MAX_XLSX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MiB
-MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MiB
-MAX_XLSX_ROWS = 20_000
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+from app.shared.domain.upload_rules import (
+    MAX_XLSX_ROWS,
+    MAX_XLSX_UNCOMPRESSED_BYTES,
+    MAX_XLSX_UPLOAD_BYTES,
+    assert_no_formula_cell,
+    validate_xlsx_upload_bytes,
+    validate_xlsx_upload_metadata,
+)
 
 
 def _assert_safe_xlsx_archive(file_bytes: bytes) -> None:
@@ -31,18 +34,6 @@ def _assert_safe_xlsx_archive(file_bytes: bytes) -> None:
         raise ValidationError(f"Không thể đọc tệp Excel (.xlsx): {exc}") from exc
 
 
-def _assert_no_formula_cell(row_num: int, values: tuple[object, ...]) -> None:
-    """Reject Excel formulas (<f> under data_only=False) and CWE-1236 triggers."""
-    for val in values:
-        if not isinstance(val, str):
-            continue
-        stripped = val.lstrip()
-        if val.startswith(_FORMULA_PREFIXES) or stripped.startswith(_FORMULA_PREFIXES):
-            raise ValidationError(
-                f"Dòng {row_num}: Không cho phép công thức hoặc ký tự điều khiển bắt đầu bảng tính."
-            )
-
-
 def open_safe_excel_sheet(
     file_bytes: bytes, required_headers: list[str]
 ) -> tuple[list[str], dict[str, int], list[tuple[int, tuple[object, ...]]]]:
@@ -62,7 +53,7 @@ def open_safe_excel_sheet(
         raw_headers = next(row_iter, None)
         if raw_headers is None:
             raise ValidationError("Tệp Excel không có dòng tiêu đề hợp lệ.")
-        _assert_no_formula_cell(1, tuple(raw_headers))
+        assert_no_formula_cell(1, tuple(raw_headers))
         headers = [str(c or "").strip() for c in raw_headers]
         missing = [h for h in required_headers if h not in headers]
         if missing:
@@ -75,7 +66,7 @@ def open_safe_excel_sheet(
             if not vals or all(v is None or str(v).strip() == "" for v in vals):
                 continue
             vals_tuple = tuple(vals)
-            _assert_no_formula_cell(row_num, vals_tuple)
+            assert_no_formula_cell(row_num, vals_tuple)
             rows.append((row_num, vals_tuple))
         return headers, {h: headers.index(h) for h in required_headers}, rows
     finally:
@@ -84,16 +75,6 @@ def open_safe_excel_sheet(
 
 async def read_validated_xlsx(file: UploadFile) -> bytes:
     """Read an uploaded .xlsx file while enforcing extension, size, and ZIP magic-byte limits."""
-    filename = (file.filename or "").strip().lower()
-    if filename and not filename.endswith(".xlsx"):
-        raise ValidationError("Chỉ chấp nhận tệp định dạng .xlsx.")
-
-    # Read 1 byte over limit to reject oversized uploads before loading large payloads into memory.
+    validate_xlsx_upload_metadata(file.filename or "")
     raw = await file.read(MAX_XLSX_UPLOAD_BYTES + 1)
-    if not raw:
-        raise ValidationError("Tệp tải lên rỗng.")
-    if len(raw) > MAX_XLSX_UPLOAD_BYTES:
-        raise ValidationError("Kích thước tệp Excel vượt quá giới hạn 10 MiB.")
-    if not raw.startswith(b"PK"):
-        raise ValidationError("Tệp tải lên không phải định dạng Excel (.xlsx) hợp lệ.")
-    return raw
+    return validate_xlsx_upload_bytes(raw)

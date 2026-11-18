@@ -4,18 +4,20 @@ from io import BytesIO
 import pytest
 from openpyxl import Workbook
 
-from app.modules.billing.domain.excel_imports import (
+from app.modules.billing.adapters.outbound.excel_adapter import (
     build_meter_template_bytes,
     parse_meter_readings_excel,
     parse_opening_debt_excel,
     parse_vehicles_excel,
 )
-from app.modules.reporting.domain.exporters import (
-    BillingReportRow,
-    ResidentReportRow,
+from app.modules.reporting.adapters.outbound.document_exporters import (
     export_billing_excel,
     export_billing_pdf,
     export_residents_excel,
+)
+from app.modules.reporting.domain.exporters import (
+    BillingReportRow,
+    ResidentReportRow,
 )
 from app.modules.reporting.domain.outbox_policy import (
     DebtorTarget,

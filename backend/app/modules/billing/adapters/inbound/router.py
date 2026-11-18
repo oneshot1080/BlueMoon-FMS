@@ -3,26 +3,17 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, File, Header, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
 
-from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
-from app.modules.billing.adapters.outbound.pg_repos import (
-    PostgresBillingContextQuery,
-    PostgresCongNoRepository,
-    PostgresDotThuRepository,
-    PostgresKhoanThuRepository,
-    PostgresPhieuThuRepository,
-)
+from app.modules.billing.adapters.outbound.excel_adapter import build_meter_template_bytes
 from app.modules.billing.application.use_cases import BillingUseCases, TierInput
 from app.modules.billing.domain.allocator import VoluntaryContributionItem
-from app.modules.billing.domain.excel_imports import build_meter_template_bytes
 from app.modules.identity.adapters.inbound.dependencies import (
     AuthenticatedUser,
     get_client_ip,
     get_container,
     require_permission,
 )
+from app.shared.adapters.files.excel_guard import read_validated_xlsx
 from app.shared.adapters.persistence.system_settings import get_effective_settings
-from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
-from app.shared.domain.upload_guard import read_validated_xlsx
 
 router = APIRouter(prefix="/api/v1", tags=["Thu phí & Hóa đơn"])
 
@@ -267,17 +258,7 @@ class BillingImportResponse(BaseModel):
 
 
 def _build_use_cases(request: Request) -> BillingUseCases:
-    c = get_container(request)
-    uow = SQLAlchemyUnitOfWork(c.session_factory)
-    return BillingUseCases(
-        uow=uow,
-        khoan_thu_repo=PostgresKhoanThuRepository(uow),
-        dot_thu_repo=PostgresDotThuRepository(uow),
-        cong_no_repo=PostgresCongNoRepository(uow),
-        phieu_thu_repo=PostgresPhieuThuRepository(uow),
-        context_query=PostgresBillingContextQuery(uow),
-        audit=PostgresAuditAdapter(uow),
-    )
+    return get_container(request).build_billing_use_cases()
 
 
 def _to_khoan_thu_dto(kt, tiers) -> KhoanThuDTO:  # type: ignore[no-untyped-def]

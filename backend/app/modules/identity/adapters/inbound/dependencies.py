@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.modules.identity.adapters.outbound.models import TaiKhoanORM
 from app.modules.identity.adapters.outbound.pg_repos import (
     PostgresSessionRepository,
     PostgresUserRepository,
@@ -97,7 +96,7 @@ def get_current_user(
         ):
             raise UnauthorizedError("Phiên làm việc đã hết hạn do không thao tác hoặc bị thu hồi.")
 
-        user: TaiKhoanORM | None = users.get_by_id(user_id)
+        user = users.get_by_id(user_id)
         if user is None or not user.is_active:
             raise ForbiddenError("Tài khoản đã bị khóa hoặc không tồn tại.")
 

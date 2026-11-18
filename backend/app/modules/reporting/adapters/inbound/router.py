@@ -3,22 +3,15 @@ from datetime import datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from pydantic import BaseModel
 
-from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
 from app.modules.identity.adapters.inbound.dependencies import (
     AuthenticatedUser,
     get_client_ip,
     get_container,
     require_permission,
 )
-from app.modules.reporting.adapters.outbound.pg_repos import (
-    PostgresReminderOutboxRepository,
-    PostgresReportingQuery,
-)
-from app.modules.reporting.adapters.outbound.smtp_adapter import SmtpMailAdapter
 from app.modules.reporting.application.ports import EmailSenderPort
-from app.modules.reporting.application.use_cases import ReportingUseCases, process_outbox_jobs
+from app.modules.reporting.application.use_cases import ReportingUseCases
 from app.shared.adapters.persistence.system_settings import get_effective_settings
-from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 
 router = APIRouter(prefix="/api/v1", tags=["Thống kê, Nhắc nợ & Báo cáo"])
 
@@ -72,22 +65,8 @@ def _resolve_runtime_config(request: Request) -> dict[str, str]:
 
 
 def _build_use_cases(request: Request, runtime: dict[str, str] | None = None) -> ReportingUseCases:
-    c = get_container(request)
     cfg = runtime or _resolve_runtime_config(request)
-    uow = SQLAlchemyUnitOfWork(c.session_factory)
-    return ReportingUseCases(
-        uow=uow,
-        query=PostgresReportingQuery(uow),
-        outbox=PostgresReminderOutboxRepository(uow),
-        audit=PostgresAuditAdapter(uow),
-        daily_quota=int(cfg.get("smtp_daily_quota", c.settings.smtp_daily_quota)),
-        rate_limit_per_sec=c.settings.smtp_rate_limit_per_sec,
-        building_name=cfg.get("building_name", c.settings.building_name),
-        management_board_name=cfg.get("management_board_name", c.settings.management_board_name),
-        reminder_subject_prefix=cfg.get(
-            "reminder_subject_prefix", c.settings.reminder_subject_prefix
-        ),
-    )
+    return get_container(request).build_reporting_use_cases(cfg)
 
 
 def _resolve_email_sender(
@@ -96,18 +75,8 @@ def _resolve_email_sender(
     override = getattr(request.app.state, "email_sender_override", None)
     if override is not None:
         return override  # type: ignore[return-value]
-    c = get_container(request)
     cfg = runtime or _resolve_runtime_config(request)
-    try:
-        smtp_pw = c.secrets.get_secret("smtp_password")
-    except Exception:
-        smtp_pw = None
-    return SmtpMailAdapter(
-        host=cfg.get("smtp_host", c.settings.smtp_host),
-        port=int(cfg.get("smtp_port", c.settings.smtp_port)),
-        from_email=cfg.get("smtp_from_email", c.settings.smtp_from_email),
-        password=smtp_pw,
-    )
+    return get_container(request).build_email_sender(cfg)
 
 
 @router.get(
@@ -145,14 +114,7 @@ def trigger_debt_reminders(
     )
     if jobs:
         sender = _resolve_email_sender(request, runtime)
-        background_tasks.add_task(
-            process_outbox_jobs,
-            uow_factory=lambda: SQLAlchemyUnitOfWork(c.session_factory),
-            outbox_repo_factory=PostgresReminderOutboxRepository,
-            sender=sender,
-            jobs=jobs,
-            rate_limit_per_sec=c.settings.smtp_rate_limit_per_sec,
-        )
+        background_tasks.add_task(c.run_outbox_jobs, sender=sender, jobs=jobs)
     return ReminderQueueResponse.model_validate(summary)
 
 

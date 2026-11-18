@@ -8,6 +8,7 @@ from app.modules.residence.adapters.outbound.models import (
     NhanKhauORM,
     TamTruTamVangORM,
 )
+from app.modules.residence.domain.excel_migration import ImportRowError, ParsedResidenceRow
 
 
 class CanHoRepositoryPort(ABC):
@@ -112,3 +113,10 @@ class TamTruTamVangRepositoryPort(ABC):
 
     @abstractmethod
     def add(self, record: TamTruTamVangORM) -> None: ...
+
+
+class ResidenceExcelParserPort(ABC):
+    @abstractmethod
+    def parse_residence(
+        self, file_bytes: bytes
+    ) -> tuple[list[ParsedResidenceRow], list[ImportRowError]]: ...

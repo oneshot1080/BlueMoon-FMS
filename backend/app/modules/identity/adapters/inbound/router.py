@@ -3,7 +3,6 @@ import uuid
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 
-from app.modules.audit.adapters.outbound.pg_audit import PostgresAuditAdapter
 from app.modules.identity.adapters.inbound.dependencies import (
     AuthenticatedUser,
     get_client_ip,
@@ -11,19 +10,13 @@ from app.modules.identity.adapters.inbound.dependencies import (
     get_current_user,
     require_permission,
 )
-from app.modules.identity.adapters.outbound.pg_repos import (
-    PostgresSessionRepository,
-    PostgresUserRepository,
-)
 from app.modules.identity.application.use_cases import IdentityUseCases
 from app.shared.adapters.persistence.system_settings import (
     EDITABLE_SETTING_KEYS,
     PUBLIC_SETTING_KEYS,
     SETTING_DESCRIPTIONS,
     get_effective_settings,
-    update_system_settings,
 )
-from app.shared.adapters.persistence.uow import SQLAlchemyUnitOfWork
 
 router = APIRouter(prefix="/api/v1", tags=["Xác thực & Quản trị"])
 
@@ -93,20 +86,7 @@ class UpdateSystemSettingsRequest(BaseModel):
 
 
 def _build_use_cases(request: Request) -> IdentityUseCases:
-    c = get_container(request)
-    uow = SQLAlchemyUnitOfWork(c.session_factory)
-    return IdentityUseCases(
-        uow=uow,
-        users=PostgresUserRepository(uow),
-        sessions=PostgresSessionRepository(uow),
-        audit=PostgresAuditAdapter(uow),
-        hasher=c.password_hasher,
-        tokens=c.token_service,
-        policy=c.policy_engine,
-        max_failed_attempts=c.settings.login_max_failed_attempts,
-        lockout_minutes=c.settings.login_lockout_minutes,
-        session_hours=c.settings.session_absolute_hours,
-    )
+    return get_container(request).build_identity_use_cases()
 
 
 @router.post("/auth/jwt/login", response_model=LoginResponse, summary="Đăng nhập hệ thống (UC01)")
@@ -347,18 +327,11 @@ def patch_admin_settings(
 ) -> list[SystemSettingItemDTO]:
     """Lưu thay đổi cấu hình vào bảng CAU_HINH_HE_THONG và ghi nhật ký kiểm toán."""
     c = get_container(request)
-    uow = SQLAlchemyUnitOfWork(c.session_factory)
-    with uow:
-        assert uow.session is not None
-        updated = update_system_settings(uow.session, cfg=c.settings, updates=payload.settings)
-        PostgresAuditAdapter(uow).record(
-            tai_khoan_id=current_user.id,
-            hanh_dong="UPDATE",
-            doi_tuong="CAU_HINH_HE_THONG",
-            du_lieu_thay_doi={"keys": sorted(payload.settings.keys())},
-            dia_chi_ip=get_client_ip(request),
-        )
-        uow.commit()
+    updated = c.update_system_settings_with_audit(
+        actor_id=current_user.id,
+        updates=payload.settings,
+        client_ip=get_client_ip(request),
+    )
     return [
         SystemSettingItemDTO(
             key=k,

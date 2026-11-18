@@ -10,6 +10,12 @@ from app.modules.billing.adapters.outbound.models import (
     KhoanThuORM,
     PhieuThuORM,
 )
+from app.modules.billing.domain.excel_imports import (
+    BillingImportError,
+    ParsedMeterRow,
+    ParsedOpeningDebtRow,
+    ParsedVehicleRow,
+)
 from app.modules.residence.adapters.outbound.models import CanHoORM, HoKhauORM
 
 
@@ -171,3 +177,20 @@ class BillingContextQueryPort(ABC):
 
     @abstractmethod
     def flush(self) -> None: ...
+
+
+class BillingExcelParserPort(ABC):
+    @abstractmethod
+    def parse_vehicles(
+        self, file_bytes: bytes
+    ) -> tuple[list[ParsedVehicleRow], list[BillingImportError]]: ...
+
+    @abstractmethod
+    def parse_meter_readings(
+        self, file_bytes: bytes
+    ) -> tuple[list[ParsedMeterRow], list[BillingImportError]]: ...
+
+    @abstractmethod
+    def parse_opening_debts(
+        self, file_bytes: bytes
+    ) -> tuple[list[ParsedOpeningDebtRow], list[BillingImportError]]: ...

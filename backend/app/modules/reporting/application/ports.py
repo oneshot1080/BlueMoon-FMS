@@ -46,3 +46,14 @@ class ReminderOutboxPort(ABC):
 class EmailSenderPort(ABC):
     @abstractmethod
     async def send_email(self, *, to_email: str, subject: str, body: str) -> None: ...
+
+
+class DocumentExporterPort(ABC):
+    @abstractmethod
+    def export_billing_excel(self, rows: list[BillingReportRow], *, title: str) -> bytes: ...
+
+    @abstractmethod
+    def export_billing_pdf(self, rows: list[BillingReportRow], *, title: str) -> bytes: ...
+
+    @abstractmethod
+    def export_residents_excel(self, rows: list[ResidentReportRow], *, title: str) -> bytes: ...

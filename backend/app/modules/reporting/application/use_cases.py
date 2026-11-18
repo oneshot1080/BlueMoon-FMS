@@ -5,14 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 from app.modules.reporting.adapters.outbound.models import LichSuNhacNoORM
 from app.modules.reporting.application.ports import (
+    DocumentExporterPort,
     EmailSenderPort,
     ReminderOutboxPort,
     ReportingQueryPort,
-)
-from app.modules.reporting.domain.exporters import (
-    export_billing_excel,
-    export_billing_pdf,
-    export_residents_excel,
 )
 from app.modules.reporting.domain.outbox_policy import (
     build_reminder_outbox_plan,
@@ -32,6 +28,7 @@ class ReportingUseCases:
         query: ReportingQueryPort,
         outbox: ReminderOutboxPort,
         audit: AuditPort,
+        exporter: DocumentExporterPort,
         daily_quota: int = 300,
         rate_limit_per_sec: int = 2,
         building_name: str = "Chung cư BlueMoon",
@@ -42,6 +39,7 @@ class ReportingUseCases:
         self._query = query
         self._outbox = outbox
         self._audit = audit
+        self._exporter = exporter
         self._daily_quota = daily_quota
         self._rate_limit_per_sec = max(1, rate_limit_per_sec)
         self._building_name = building_name
@@ -55,7 +53,7 @@ class ReportingUseCases:
     def export_billing_xlsx(self, *, dot_thu_id: int | None = None) -> bytes:
         with self._uow:
             rows = self._query.list_billing_report_rows(dot_thu_id=dot_thu_id)
-        return export_billing_excel(
+        return self._exporter.export_billing_excel(
             rows,
             title=f"BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ – {self._building_name.upper()}",
         )
@@ -63,7 +61,7 @@ class ReportingUseCases:
     def export_billing_pdf(self, *, dot_thu_id: int | None = None) -> bytes:
         with self._uow:
             rows = self._query.list_billing_report_rows(dot_thu_id=dot_thu_id)
-        return export_billing_pdf(
+        return self._exporter.export_billing_pdf(
             rows,
             title=f"BÁO CÁO CÔNG NỢ & TÌNH HÌNH THU PHÍ – {self._building_name.upper()}",
         )
@@ -71,7 +69,7 @@ class ReportingUseCases:
     def export_residents_xlsx(self) -> bytes:
         with self._uow:
             rows = self._query.list_resident_report_rows()
-        return export_residents_excel(
+        return self._exporter.export_residents_excel(
             rows,
             title=f"DANH SÁCH NHÂN KHẨU – {self._building_name.upper()}",
         )

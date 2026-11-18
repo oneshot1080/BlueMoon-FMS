@@ -1,15 +1,12 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from io import BytesIO
-
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-
-from app.shared.domain.upload_guard import open_safe_excel_sheet
 
 VALID_VEHICLE_TYPES = frozenset({"XE_MAY", "O_TO", "XE_DIEN"})
 VALID_METER_SERVICES = frozenset({"DIEN", "NUOC", "INTERNET"})
+VEHICLE_REQUIRED_HEADERS = ["ma_can_ho", "loai_xe", "bien_so", "ngay_bat_dau"]
+METER_REQUIRED_HEADERS = ["ma_can_ho", "ky_thang", "loai_dich_vu", "chi_so_cu", "chi_so_moi"]
+OPENING_DEBT_REQUIRED_HEADERS = ["ma_can_ho", "ma_ho_khau", "so_tien_ton_no_vnd", "ngay_chot_so"]
 _KY_THANG_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
@@ -64,13 +61,10 @@ def _parse_date(raw: object, field: str) -> date:
     raise ValueError(f"Ngày không hợp lệ ở cột {field}: '{text}'.")
 
 
-def parse_vehicles_excel(
-    file_bytes: bytes,
+def validate_vehicle_rows(
+    idx: dict[str, int], raw_rows: list[tuple[int, tuple[object, ...]]]
 ) -> tuple[list[ParsedVehicleRow], list[BillingImportError]]:
-    """Parse and validate UC11/UC20 vehicle Excel sheet."""
-    _headers, idx, raw_rows = open_safe_excel_sheet(
-        file_bytes, ["ma_can_ho", "loai_xe", "bien_so", "ngay_bat_dau"]
-    )
+    """Validate extracted vehicle sheet rows using pure domain rules."""
     rows: list[ParsedVehicleRow] = []
     errors: list[BillingImportError] = []
     seen_plates: dict[str, int] = {}
@@ -111,14 +105,13 @@ def parse_vehicles_excel(
     return rows, errors
 
 
-def parse_meter_readings_excel(
-    file_bytes: bytes,
+def validate_meter_rows(
+    all_headers: list[str],
+    idx: dict[str, int],
+    raw_rows: list[tuple[int, tuple[object, ...]]],
 ) -> tuple[list[ParsedMeterRow], list[BillingImportError]]:
-    """Parse and validate UC12 utility meter Excel sheet (DIEN, NUOC, INTERNET)."""
-    req = ["ma_can_ho", "ky_thang", "loai_dich_vu", "chi_so_cu", "chi_so_moi"]
-    all_headers, idx, raw_rows = open_safe_excel_sheet(file_bytes, req)
+    """Validate extracted utility meter sheet rows using pure domain rules."""
     note_idx = all_headers.index("ghi_chu_goi") if "ghi_chu_goi" in all_headers else None
-
     rows: list[ParsedMeterRow] = []
     errors: list[BillingImportError] = []
 
@@ -164,14 +157,13 @@ def parse_meter_readings_excel(
     return rows, errors
 
 
-def parse_opening_debt_excel(
-    file_bytes: bytes,
+def validate_opening_debt_rows(
+    all_headers: list[str],
+    idx: dict[str, int],
+    raw_rows: list[tuple[int, tuple[object, ...]]],
 ) -> tuple[list[ParsedOpeningDebtRow], list[BillingImportError]]:
-    """Parse and validate UC20 opening debt migration Excel sheet."""
-    req = ["ma_can_ho", "ma_ho_khau", "so_tien_ton_no_vnd", "ngay_chot_so"]
-    all_headers, idx, raw_rows = open_safe_excel_sheet(file_bytes, req)
+    """Validate extracted opening-debt sheet rows using pure domain rules."""
     note_idx = all_headers.index("dien_giai") if "dien_giai" in all_headers else None
-
     rows: list[ParsedOpeningDebtRow] = []
     errors: list[BillingImportError] = []
     for row_num, vals in raw_rows:
@@ -202,34 +194,3 @@ def parse_opening_debt_excel(
         if not err and amt > 0:
             rows.append(ParsedOpeningDebtRow(row_num, apt, hk, amt, d, note or None))
     return rows, errors
-
-
-def build_meter_template_bytes(
-    *,
-    include_samples: bool = True,
-    sample_apartment_code: str = "A-1205",
-    sample_period_hint: str = "2026-11",
-) -> bytes:
-    """Generate sample Excel template for UC12 utility meter import."""
-    wb = Workbook()
-    ws = wb.active
-    assert ws is not None
-    ws.title = "Du_lieu"
-    headers = ["ma_can_ho", "ky_thang", "loai_dich_vu", "chi_so_cu", "chi_so_moi", "ghi_chu_goi"]
-    fill = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
-    font = Font(color="FFFFFF", bold=True)
-    for col_i, h in enumerate(headers, start=1):
-        c = ws.cell(row=1, column=col_i, value=h)
-        c.fill = fill
-        c.font = font
-        c.alignment = Alignment(horizontal="center")
-        ws.column_dimensions[c.column_letter].width = 18
-    if include_samples:
-        apt = sample_apartment_code.strip() or "A-1205"
-        period = sample_period_hint.strip() or "2026-11"
-        ws.append([apt, period, "DIEN", 1200, 1340, ""])
-        ws.append([apt, period, "NUOC", 450, 468, ""])
-        ws.append([apt, period, "INTERNET", 0, 0, "FPT_GIGA"])
-    buf = BytesIO()
-    wb.save(buf)
-    return buf.getvalue()

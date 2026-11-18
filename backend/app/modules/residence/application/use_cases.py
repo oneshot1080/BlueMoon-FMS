@@ -14,12 +14,12 @@ from app.modules.residence.application.ports import (
     CanHoRepositoryPort,
     HoKhauRepositoryPort,
     NhanKhauRepositoryPort,
+    ResidenceExcelParserPort,
     TamTruTamVangRepositoryPort,
 )
 from app.modules.residence.domain.excel_migration import (
     ImportRowError,
     ParsedResidenceRow,
-    parse_residence_excel,
 )
 from app.modules.residence.domain.rules import (
     VALID_TEMP_STATUSES,
@@ -50,6 +50,7 @@ class ResidenceUseCases:
         tam_tru_repo: TamTruTamVangRepositoryPort | None = None,
         crypto: CccdCryptoPort,
         audit: AuditPort,
+        excel_parser: ResidenceExcelParserPort | None = None,
     ) -> None:
         self._uow = uow
         self._can_ho = can_ho_repo
@@ -58,6 +59,7 @@ class ResidenceUseCases:
         self._tam_tru = tam_tru_repo
         self._crypto = crypto
         self._audit = audit
+        self._excel = excel_parser
 
     def _require_tam_tru_repo(self) -> TamTruTamVangRepositoryPort:
         if self._tam_tru is None:
@@ -794,7 +796,9 @@ class ResidenceUseCases:
         dry_run: bool,
         client_ip: str | None,
     ) -> dict[str, object]:
-        parsed_rows, row_errors = parse_residence_excel(file_bytes)
+        if self._excel is None:
+            raise RuntimeError("ResidenceExcelParserPort is not configured.")
+        parsed_rows, row_errors = self._excel.parse_residence(file_bytes)
         errors: list[ImportRowError] = list(row_errors)
 
         created_apartments = 0

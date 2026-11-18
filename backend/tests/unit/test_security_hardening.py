@@ -9,21 +9,19 @@ from openpyxl import Workbook, load_workbook
 from starlette.datastructures import UploadFile
 
 from app.main import app
-from app.modules.billing.domain.excel_imports import parse_meter_readings_excel
+from app.modules.billing.adapters.outbound.excel_adapter import parse_meter_readings_excel
 from app.modules.identity.adapters.inbound.dependencies import get_client_ip
-from app.modules.reporting.domain.exporters import (
-    BillingReportRow,
-    ResidentReportRow,
+from app.modules.reporting.adapters.outbound.document_exporters import (
     export_billing_excel,
     export_billing_pdf,
     export_residents_excel,
 )
-from app.modules.residence.domain.excel_migration import (
-    RESIDENCE_IMPORT_HEADERS,
-    parse_residence_excel,
-)
+from app.modules.reporting.domain.exporters import BillingReportRow, ResidentReportRow
+from app.modules.residence.adapters.outbound.excel_adapter import parse_residence_excel
+from app.modules.residence.domain.excel_migration import RESIDENCE_IMPORT_HEADERS
+from app.shared.adapters.files.excel_guard import read_validated_xlsx
 from app.shared.domain.exceptions import ValidationError
-from app.shared.domain.upload_guard import MAX_XLSX_UPLOAD_BYTES, read_validated_xlsx
+from app.shared.domain.upload_rules import MAX_XLSX_UPLOAD_BYTES
 
 
 def test_get_client_ip_prefers_authoritative_x_real_ip() -> None:

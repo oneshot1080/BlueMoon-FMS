@@ -7,9 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.config.settings import Settings
-from app.modules.billing.domain.excel_imports import build_meter_template_bytes
+from app.modules.billing.adapters.outbound.excel_adapter import build_meter_template_bytes
 from app.modules.reporting.domain.outbox_policy import render_reminder_email
-from app.modules.residence.domain.excel_migration import build_migration_template_bytes
+from app.modules.residence.adapters.outbound.excel_adapter import build_migration_template_bytes
 from app.seed import _resolve_initial_admin_password
 from app.shared.adapters.persistence.system_settings import (
     SystemSettingORM,

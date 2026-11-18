@@ -16,6 +16,7 @@ from app.modules.billing.adapters.outbound.models import (
 )
 from app.modules.billing.application.ports import (
     BillingContextQueryPort,
+    BillingExcelParserPort,
     CongNoRepositoryPort,
     DotThuRepositoryPort,
     KhoanThuRepositoryPort,
@@ -38,9 +39,6 @@ from app.modules.billing.domain.excel_imports import (
     VALID_METER_SERVICES,
     VALID_VEHICLE_TYPES,
     BillingImportError,
-    parse_meter_readings_excel,
-    parse_opening_debt_excel,
-    parse_vehicles_excel,
 )
 from app.modules.residence.adapters.outbound.models import CanHoORM, HoKhauORM, PhuongTienORM
 from app.shared.application.ports import AuditPort, UnitOfWorkPort
@@ -102,6 +100,7 @@ class BillingUseCases:
         phieu_thu_repo: PhieuThuRepositoryPort,
         context_query: BillingContextQueryPort,
         audit: AuditPort,
+        excel_parser: BillingExcelParserPort,
     ) -> None:
         self._uow = uow
         self._khoan_thu = khoan_thu_repo
@@ -110,6 +109,7 @@ class BillingUseCases:
         self._phieu_thu = phieu_thu_repo
         self._ctx = context_query
         self._audit = audit
+        self._excel = excel_parser
 
     # ── UC08: Khoản thu & Bảng giá ───────────────────────────────────────────────
 
@@ -805,7 +805,7 @@ class BillingUseCases:
         dry_run: bool,
         client_ip: str | None,
     ) -> dict[str, object]:
-        parsed, row_errors = parse_vehicles_excel(file_bytes)
+        parsed, row_errors = self._excel.parse_vehicles(file_bytes)
         errors: list[BillingImportError] = list(row_errors)
         resolved: list[tuple[int, str, str, date]] = []
 
@@ -934,7 +934,7 @@ class BillingUseCases:
         dry_run: bool,
         client_ip: str | None,
     ) -> dict[str, object]:
-        parsed, row_errors = parse_meter_readings_excel(file_bytes)
+        parsed, row_errors = self._excel.parse_meter_readings(file_bytes)
         errors: list[BillingImportError] = list(row_errors)
         resolved: list[tuple[int, str, str, int, int, str | None]] = []
 
@@ -1006,7 +1006,7 @@ class BillingUseCases:
         dry_run: bool,
         client_ip: str | None,
     ) -> dict[str, object]:
-        parsed, row_errors = parse_opening_debt_excel(file_bytes)
+        parsed, row_errors = self._excel.parse_opening_debts(file_bytes)
         errors: list[BillingImportError] = list(row_errors)
         resolved: list[tuple[int, int, date]] = []
 
