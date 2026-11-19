@@ -68,7 +68,7 @@ jobs:
             ghcr.io/gitleaks/gitleaks:v8.30.1 detect \
             --source /repo --no-banner --redact
       - name: Trivy FS, Lockfile & Dockerfile/Compose scan
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -110,7 +110,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
       - name: Trivy scan built image
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: bluemoon-${{ matrix.name }}:${{ github.sha }}
